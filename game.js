@@ -29,8 +29,17 @@
     angle: 0,
     tilt: 0,
     cometRadius: 22,
+    hitboxRadius: 17, // Slightly smaller than visual for fair collisions
+    invulnTimer: 0,
     usePointer: false,
   };
+
+  // Phase 7: Obstacles & collision feedback state
+  const MAX_OBSTACLES = 5;
+  const obstacles = [];
+  let obstacleSpawnTimer = 0;
+  let screenShake = 0;
+  let hitFlash = 0;
 
   const keys = new Set();
   const particles = [];
@@ -358,7 +367,7 @@
       s.scale = Math.min(1, s.scale + dt * 4.5);
 
       const dist = Math.hypot(player.x - s.x, player.y - s.y);
-      if (dist < player.cometRadius + s.type.radius + 8) {
+      if (dist < player.hitboxRadius + s.type.radius + 10) {
         score += s.type.points;
         collectedCount += 1;
         updateHud();
@@ -484,12 +493,164 @@
     ctx.restore();
   }
 
+  function spawnObstacle() {
+    const radius = 20 + Math.random() * 18;
+    const vertices = [];
+    const sides = 8 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < sides; i++) {
+      const angle = (Math.PI * 2 * i) / sides;
+      const variance = 0.8 + Math.random() * 0.28;
+      vertices.push({ x: Math.cos(angle) * radius * variance, y: Math.sin(angle) * radius * variance });
+    }
+
+    obstacles.push({
+      x: width + radius + 30,
+      y: 90 + Math.random() * Math.max(80, height - 160),
+      radius,
+      speed: 130 + Math.random() * 95,
+      rotation: Math.random() * Math.PI * 2,
+      rotSpeed: (Math.random() < 0.5 ? -1 : 1) * (0.45 + Math.random() * 0.85),
+      vertices,
+    });
+  }
+
+  function triggerObstacleHit(obs) {
+    player.invulnTimer = 1.1;
+    screenShake = 10;
+    hitFlash = 0.35;
+
+    // Gentle knockback away from obstacle center
+    const dx = player.x - obs.x;
+    const dy = player.y - obs.y;
+    const dist = Math.max(1, Math.hypot(dx, dy));
+    const nx = dx / dist;
+    const ny = dy / dist;
+    player.vx = nx * 260;
+    player.vy = ny * 260;
+
+    // Exact contact point for visual burst
+    const contactX = obs.x + nx * obs.radius * 0.85;
+    const contactY = obs.y + ny * obs.radius * 0.85;
+
+    collectEffects.push({
+      x: contactX,
+      y: contactY,
+      radius: 10,
+      maxRadius: 56,
+      life: 0,
+      maxLife: 0.36,
+      rgb: "255, 105, 95",
+    });
+
+    for (let i = 0; i < 16; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 90 + Math.random() * 170;
+      particles.push({
+        x: contactX,
+        y: contactY,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        radius: 2 + Math.random() * 3,
+        life: 0,
+        maxLife: 0.35 + Math.random() * 0.35,
+        color: Math.random() < 0.5 ? "255, 120, 90" : "255, 220, 140",
+      });
+    }
+
+    floatingTexts.push({
+      x: player.x,
+      y: player.y - 36,
+      text: "IMPACT!",
+      color: "#ff8c7a",
+      life: 0,
+      maxLife: 0.7,
+    });
+  }
+
+  function updateObstacles(dt) {
+    if (player.invulnTimer > 0) {
+      player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+    }
+    if (screenShake > 0) {
+      screenShake = Math.max(0, screenShake - 32 * dt);
+    }
+    if (hitFlash > 0) {
+      hitFlash = Math.max(0, hitFlash - 1.2 * dt);
+    }
+
+    obstacleSpawnTimer += dt;
+    if (obstacles.length < MAX_OBSTACLES && obstacleSpawnTimer >= 1.45) {
+      obstacleSpawnTimer = 0;
+      spawnObstacle();
+    }
+
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+      const obs = obstacles[i];
+      obs.x -= obs.speed * dt;
+      obs.rotation += obs.rotSpeed * dt;
+
+      if (obs.x + obs.radius < -40) {
+        obstacles.splice(i, 1);
+        continue;
+      }
+
+      // Fair circular collision check (slightly forgiving inner radius)
+      const dist = Math.hypot(player.x - obs.x, player.y - obs.y);
+      const hitDist = player.hitboxRadius + obs.radius * 0.82;
+      if (dist < hitDist && player.invulnTimer <= 0) {
+        triggerObstacleHit(obs);
+      }
+    }
+  }
+
+  function drawObstacles() {
+    for (const obs of obstacles) {
+      ctx.save();
+      ctx.translate(obs.x, obs.y);
+      ctx.rotate(obs.rotation);
+
+      // Subtle rim glow
+      ctx.shadowColor = "rgba(255, 130, 100, 0.25)";
+      ctx.shadowBlur = 10;
+
+      // Asteroid polygon body
+      const grad = ctx.createRadialGradient(-obs.radius * 0.3, -obs.radius * 0.3, 2, 0, 0, obs.radius * 1.1);
+      grad.addColorStop(0, "#8f98ad");
+      grad.addColorStop(0.55, "#555d72");
+      grad.addColorStop(1, "#2a3040");
+      ctx.fillStyle = grad;
+
+      ctx.beginPath();
+      obs.vertices.forEach((v, idx) => {
+        if (idx === 0) ctx.moveTo(v.x, v.y);
+        else ctx.lineTo(v.x, v.y);
+      });
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(205, 215, 235, 0.28)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Crater details
+      ctx.fillStyle = "rgba(28, 32, 46, 0.5)";
+      ctx.beginPath();
+      ctx.arc(-obs.radius * 0.28, -obs.radius * 0.12, obs.radius * 0.2, 0, Math.PI * 2);
+      ctx.arc(obs.radius * 0.24, obs.radius * 0.22, obs.radius * 0.14, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+
   function update(dt) {
     elapsedTime += dt;
     updateEnvironment(dt);
     if (isPlaying) {
       updatePlayer(dt);
       updateSamples(dt);
+      updateObstacles(dt);
     }
   }
 
@@ -755,6 +916,10 @@
     drawParticles();
 
     ctx.save();
+    // Brief blink feedback during post-hit invulnerability
+    if (player.invulnTimer > 0 && Math.floor(elapsedTime * 16) % 2 === 0) {
+      ctx.globalAlpha = 0.45;
+    }
     const idleFloat = Math.sin(elapsedTime * 3.2) * 3;
     ctx.translate(player.x, player.y + idleFloat);
     ctx.rotate(player.tilt);
@@ -767,6 +932,13 @@
   }
 
   function render() {
+    ctx.save();
+    if (screenShake > 0.2) {
+      const sx = (Math.random() - 0.5) * screenShake * 1.4;
+      const sy = (Math.random() - 0.5) * screenShake * 1.4;
+      ctx.translate(sx, sy);
+    }
+
     // Deep space background gradient
     const bgGradient = ctx.createRadialGradient(
       width * 0.5,
@@ -781,7 +953,7 @@
     bgGradient.addColorStop(1, "#020308");
 
     ctx.fillStyle = bgGradient;
-    ctx.fillRect(0, 0, width, height);
+    ctx.fillRect(-20, -20, width + 40, height + 40);
 
     drawNebulae();
     drawGalaxies();
@@ -800,8 +972,16 @@
 
     if (isPlaying) {
       drawSamples();
+      drawObstacles();
       drawPlayer();
       drawCollectEffects();
+    }
+
+    ctx.restore();
+
+    if (hitFlash > 0) {
+      ctx.fillStyle = `rgba(255, 70, 60, ${hitFlash * 0.42})`;
+      ctx.fillRect(0, 0, width, height);
     }
   }
 
@@ -878,6 +1058,10 @@
     score = 0;
     collectedCount = 0;
     samples.length = 0;
+    obstacles.length = 0;
+    obstacleSpawnTimer = 0;
+    screenShake = 0;
+    hitFlash = 0;
     collectEffects.length = 0;
     floatingTexts.length = 0;
     particles.length = 0;
@@ -886,6 +1070,7 @@
     player.y = height * 0.5;
     player.vx = 0;
     player.vy = 0;
+    player.invulnTimer = 0;
     for (let i = 0; i < MAX_SAMPLES; i++) {
       spawnSample();
     }
