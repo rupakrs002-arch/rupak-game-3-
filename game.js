@@ -143,39 +143,68 @@
   }
 
   function updatePlayer(dt) {
-    const keySpeed = 420;
-    let moveX = 0;
-    let moveY = 0;
+    const accel = 1850;
+    const maxSpeed = 520;
+    const drag = 5.2;
 
-    if (keys.has("ArrowLeft") || keys.has("KeyA")) moveX -= 1;
-    if (keys.has("ArrowRight") || keys.has("KeyD")) moveX += 1;
-    if (keys.has("ArrowUp") || keys.has("KeyW")) moveY -= 1;
-    if (keys.has("ArrowDown") || keys.has("KeyS")) moveY += 1;
+    let inputX = 0;
+    let inputY = 0;
 
-    if (moveX !== 0 || moveY !== 0) {
-      player.usePointer = false;
-      const len = Math.hypot(moveX, moveY);
-      player.targetX += (moveX / len) * keySpeed * dt;
-      player.targetY += (moveY / len) * keySpeed * dt;
+    if (keys.has("ArrowLeft") || keys.has("KeyA")) inputX -= 1;
+    if (keys.has("ArrowRight") || keys.has("KeyD")) inputX += 1;
+    if (keys.has("ArrowUp") || keys.has("KeyW")) inputY -= 1;
+    if (keys.has("ArrowDown") || keys.has("KeyS")) inputY += 1;
+
+    if (inputX !== 0 || inputY !== 0) {
+      const len = Math.hypot(inputX, inputY);
+      inputX /= len;
+      inputY /= len;
+
+      // Apply smooth acceleration
+      player.vx += inputX * accel * dt;
+      player.vy += inputY * accel * dt;
     }
 
-    // Keep target comfortably inside the viewport
-    const margin = 52;
-    player.targetX = Math.max(margin, Math.min(width - margin, player.targetX));
-    player.targetY = Math.max(margin + 20, Math.min(height - margin, player.targetY));
+    // Apply smooth space drag (exponential decay)
+    const damping = Math.exp(-drag * dt);
+    player.vx *= damping;
+    player.vy *= damping;
 
-    // Smooth exponential interpolation (frame-rate independent)
-    const followStrength = 1 - Math.exp(-8.5 * dt);
-    const prevX = player.x;
-    const prevY = player.y;
-    player.x += (player.targetX - player.x) * followStrength;
-    player.y += (player.targetY - player.y) * followStrength;
+    // Clamp to max speed
+    const speed = Math.hypot(player.vx, player.vy);
+    if (speed > maxSpeed) {
+      const scale = maxSpeed / speed;
+      player.vx *= scale;
+      player.vy *= scale;
+    }
 
-    player.vx = (player.x - prevX) / Math.max(dt, 0.001);
-    player.vy = (player.y - prevY) / Math.max(dt, 0.001);
+    // Move player
+    player.x += player.vx * dt;
+    player.y += player.vy * dt;
+
+    // Smooth boundary clamping with soft velocity stop
+    const marginX = 56;
+    const marginTop = 76;
+    const marginBottom = 46;
+
+    if (player.x < marginX) {
+      player.x = marginX;
+      player.vx = Math.max(0, player.vx);
+    } else if (player.x > width - marginX) {
+      player.x = width - marginX;
+      player.vx = Math.min(0, player.vx);
+    }
+
+    if (player.y < marginTop) {
+      player.y = marginTop;
+      player.vy = Math.max(0, player.vy);
+    } else if (player.y > height - marginBottom) {
+      player.y = height - marginBottom;
+      player.vy = Math.min(0, player.vy);
+    }
 
     // Subtle banking tilt based on vertical velocity
-    const targetTilt = Math.max(-0.28, Math.min(0.28, player.vy * 0.00055));
+    const targetTilt = Math.max(-0.28, Math.min(0.28, player.vy * 0.0006));
     player.tilt += (targetTilt - player.tilt) * (1 - Math.exp(-10 * dt));
 
     // Spawn trailing ember/spark particles
@@ -572,14 +601,7 @@
   resizeCanvas();
   requestAnimationFrame(gameLoop);
 
-  // Input listeners for smooth player positioning
-  window.addEventListener("pointermove", (event) => {
-    if (!isPlaying) return;
-    player.usePointer = true;
-    player.targetX = event.clientX;
-    player.targetY = event.clientY;
-  });
-
+  // Input listeners for keyboard comet movement
   window.addEventListener("keydown", (event) => {
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.code)) {
       event.preventDefault();
@@ -588,6 +610,8 @@
 
     if (event.code === "Escape" && isPlaying) {
       isPlaying = false;
+      player.vx = 0;
+      player.vy = 0;
       mainMenu.classList.remove("hidden");
     }
   });
