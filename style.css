@@ -336,3 +336,48 @@ body {
   font-variant-numeric: tabular-nums;
   text-shadow: 0 0 10px rgba(120, 210, 255, 0.35);
 }
+
+.audio-controls {
+  position: fixed;
+  right: 20px;
+  bottom: 18px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: linear-gradient(160deg, rgba(14, 26, 58, 0.82), rgba(6, 11, 26, 0.9));
+  border: 1px solid rgba(110, 200, 255, 0.32);
+  box-shadow:
+    0 8px 22px rgba(0, 0, 0, 0.5),
+    0 0 16px rgba(72, 180, 255, 0.16);
+  backdrop-filter: blur(10px);
+}
+
+.audio-toggle-btn {
+  border: none;
+  background: transparent;
+  color: #cfe7ff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  cursor: pointer;
+  padding: 4px 6px;
+  transition: color 0.18s ease;
+}
+
+.audio-toggle-btn:hover {
+  color: #6ef3ff;
+}
+
+.audio-toggle-btn.muted {
+  color: #ff8c7a;
+}
+
+.volume-slider {
+  width: 82px;
+  height: 4px;
+  accent-color: #62d8ff;
+  cursor: pointer;
+}

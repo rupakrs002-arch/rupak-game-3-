@@ -64,6 +64,21 @@
     </div>
   </section>
 
+  <aside id="audioControls" class="audio-controls" aria-label="Sound Controls">
+    <button id="soundToggleBtn" class="audio-toggle-btn" type="button" aria-pressed="true" title="Toggle Sound">
+      <span id="soundToggleLabel">SOUND: ON</span>
+    </button>
+    <input
+      id="volumeSlider"
+      class="volume-slider"
+      type="range"
+      min="0"
+      max="100"
+      value="50"
+      aria-label="Master Volume"
+    />
+  </aside>
+
   <script src="game.js"></script>
 </body>
 </html>

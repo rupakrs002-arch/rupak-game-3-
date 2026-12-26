@@ -316,7 +316,144 @@
     });
   }
 
+  // Phase 9: Web Audio synthesizer for space music & SFX
+  const audio = {
+    ctx: null,
+    masterGain: null,
+    musicGain: null,
+    musicStarted: false,
+    enabled: true,
+    volume: 0.5,
+  };
+
+  function initAudio() {
+    if (audio.ctx) {
+      if (audio.ctx.state === "suspended") {
+        audio.ctx.resume().catch(() => {});
+      }
+      return;
+    }
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+
+    audio.ctx = new AudioCtx();
+    audio.masterGain = audio.ctx.createGain();
+    audio.masterGain.gain.value = audio.enabled ? audio.volume : 0;
+    audio.masterGain.connect(audio.ctx.destination);
+
+    startSpaceMusic();
+  }
+
+  function startSpaceMusic() {
+    if (!audio.ctx || audio.musicStarted) return;
+    audio.musicStarted = true;
+
+    audio.musicGain = audio.ctx.createGain();
+    audio.musicGain.gain.value = 0.14;
+    audio.musicGain.connect(audio.masterGain);
+
+    // Subtle deep-space ambient drone chord
+    const freqs = [65.41, 98.0, 130.81, 196.0];
+    freqs.forEach((freq, idx) => {
+      const osc = audio.ctx.createOscillator();
+      const filter = audio.ctx.createBiquadFilter();
+      const gain = audio.ctx.createGain();
+
+      osc.type = idx % 2 === 0 ? "sine" : "triangle";
+      osc.frequency.value = freq;
+
+      filter.type = "lowpass";
+      filter.frequency.value = 260 + idx * 60;
+
+      gain.gain.value = 0.18 / freqs.length;
+
+      // Slow breathing LFO
+      const lfo = audio.ctx.createOscillator();
+      const lfoGain = audio.ctx.createGain();
+      lfo.frequency.value = 0.08 + idx * 0.03;
+      lfoGain.gain.value = 0.03;
+      lfo.connect(lfoGain);
+      lfoGain.connect(gain.gain);
+      lfo.start();
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(audio.musicGain);
+      osc.start();
+    });
+  }
+
+  function playButtonSound() {
+    if (!audio.enabled) return;
+    initAudio();
+    if (!audio.ctx) return;
+
+    const now = audio.ctx.currentTime;
+    const osc = audio.ctx.createOscillator();
+    const gain = audio.ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(780, now + 0.07);
+
+    gain.gain.setValueAtTime(0.16, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+
+    osc.connect(gain);
+    gain.connect(audio.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.12);
+  }
+
+  function playCollectSound(sampleTypeName) {
+    if (!audio.enabled) return;
+    initAudio();
+    if (!audio.ctx) return;
+
+    const now = audio.ctx.currentTime;
+    const baseFreq = sampleTypeName === "star" ? 784 : sampleTypeName === "orb" ? 659 : 523;
+    const notes = [baseFreq, baseFreq * 1.25, baseFreq * 1.5];
+
+    notes.forEach((freq, i) => {
+      const osc = audio.ctx.createOscillator();
+      const gain = audio.ctx.createGain();
+      const start = now + i * 0.045;
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, start);
+
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(0.18, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.22);
+
+      osc.connect(gain);
+      gain.connect(audio.masterGain);
+      osc.start(start);
+      osc.stop(start + 0.24);
+    });
+  }
+
+  function playImpactSound() {
+    if (!audio.enabled) return;
+    initAudio();
+    if (!audio.ctx) return;
+
+    const now = audio.ctx.currentTime;
+    const osc = audio.ctx.createOscillator();
+    const gain = audio.ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.exponentialRampToValueAtTime(42, now + 0.22);
+
+    gain.gain.setValueAtTime(0.22, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+
+    osc.connect(gain);
+    gain.connect(audio.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.25);
+  }
+
   function triggerCollectAnimation(sample) {
+    playCollectSound(sample.type.name);
     // Expanding glow ring
     collectEffects.push({
       x: sample.x,
@@ -530,6 +667,7 @@
   }
 
   function triggerObstacleHit(obs) {
+    playImpactSound();
     player.invulnTimer = 1.1;
     screenShake = 10;
     hitFlash = 0.35;
@@ -1057,6 +1195,35 @@
   const howToPlayBtn = document.getElementById("howToPlayBtn");
   const levelSelectBtn = document.getElementById("levelSelectBtn");
   const closePanelBtn = document.getElementById("closePanelBtn");
+  const soundToggleBtn = document.getElementById("soundToggleBtn");
+  const soundToggleLabel = document.getElementById("soundToggleLabel");
+  const volumeSlider = document.getElementById("volumeSlider");
+
+  function syncAudioGain() {
+    if (audio.masterGain && audio.ctx) {
+      audio.masterGain.gain.setValueAtTime(audio.enabled ? audio.volume : 0, audio.ctx.currentTime);
+    }
+    soundToggleLabel.textContent = audio.enabled ? "SOUND: ON" : "SOUND: OFF";
+    soundToggleBtn.setAttribute("aria-pressed", String(audio.enabled));
+    soundToggleBtn.classList.toggle("muted", !audio.enabled);
+  }
+
+  soundToggleBtn.addEventListener("click", () => {
+    audio.enabled = !audio.enabled;
+    if (audio.enabled) {
+      initAudio();
+      playButtonSound();
+    }
+    syncAudioGain();
+  });
+
+  volumeSlider.addEventListener("input", (event) => {
+    audio.volume = Number(event.target.value) / 100;
+    if (audio.volume > 0 && !audio.enabled) {
+      audio.enabled = true;
+    }
+    syncAudioGain();
+  });
 
   function formatTimer(totalSeconds) {
     const secs = Math.floor(totalSeconds);
@@ -1083,6 +1250,7 @@
   }
 
   playBtn.addEventListener("click", () => {
+    playButtonSound();
     closePanel();
     mainMenu.classList.add("hidden");
     gameHud.classList.remove("hidden");
@@ -1112,6 +1280,7 @@
   });
 
   howToPlayBtn.addEventListener("click", () => {
+    playButtonSound();
     openPanel(
       "How to Play",
       "<p>Steer your ship through deep space and dodge incoming comets.</p><p>Controls and scoring mechanics will be added in Phase 3.</p>"
@@ -1119,6 +1288,7 @@
   });
 
   levelSelectBtn.addEventListener("click", () => {
+    playButtonSound();
     openPanel(
       "Level Selection",
       `<p>Choose a sector (coming soon):</p>
@@ -1130,7 +1300,10 @@
     );
   });
 
-  closePanelBtn.addEventListener("click", closePanel);
+  closePanelBtn.addEventListener("click", () => {
+    playButtonSound();
+    closePanel();
+  });
   infoPanel.addEventListener("click", (event) => {
     if (event.target === infoPanel) {
       closePanel();
