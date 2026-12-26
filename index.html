@@ -10,13 +10,26 @@
   <canvas id="gameCanvas" aria-label="COMET RIDER Game Canvas"></canvas>
 
   <div id="gameHud" class="game-hud hidden" aria-live="polite">
-    <div class="hud-pill">
-      <span class="hud-label">SCORE</span>
-      <span id="scoreValue" class="hud-value">0</span>
+    <div class="hud-group">
+      <div class="hud-pill">
+        <span class="hud-label">SCORE</span>
+        <span id="scoreValue" class="hud-value">0</span>
+      </div>
+      <div class="hud-pill hud-pill-accent">
+        <span class="hud-label">SAMPLES</span>
+        <span id="sampleCountValue" class="hud-value">0</span>
+      </div>
     </div>
-    <div class="hud-pill hud-pill-subtle">
-      <span class="hud-label">SAMPLES</span>
-      <span id="sampleCountValue" class="hud-value">0</span>
+
+    <div class="hud-group">
+      <div class="hud-pill hud-pill-level">
+        <span class="hud-label">LEVEL</span>
+        <span id="levelValue" class="hud-value">1</span>
+      </div>
+      <div class="hud-pill hud-pill-timer">
+        <span class="hud-label">TIME</span>
+        <span id="timerValue" class="hud-value">00:00</span>
+      </div>
     </div>
   </div>
 

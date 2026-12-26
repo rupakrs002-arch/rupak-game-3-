@@ -57,6 +57,9 @@
   const floatingTexts = [];
   let score = 0;
   let collectedCount = 0;
+  let level = 1;
+  let gameTimer = 0;
+  let lastDisplayedSecond = -1;
   let sampleSpawnTimer = 0;
 
   function createStars() {
@@ -370,6 +373,18 @@
       if (dist < player.hitboxRadius + s.type.radius + 10) {
         score += s.type.points;
         collectedCount += 1;
+        const nextLevel = 1 + Math.floor(score / 100);
+        if (nextLevel > level) {
+          level = nextLevel;
+          floatingTexts.push({
+            x: width * 0.5,
+            y: height * 0.24,
+            text: `LEVEL ${level}!`,
+            color: "#c084fc",
+            life: 0,
+            maxLife: 1.1,
+          });
+        }
         updateHud();
         triggerCollectAnimation(s);
         samples.splice(i, 1);
@@ -648,6 +663,12 @@
     elapsedTime += dt;
     updateEnvironment(dt);
     if (isPlaying) {
+      gameTimer += dt;
+      const wholeSeconds = Math.floor(gameTimer);
+      if (wholeSeconds !== lastDisplayedSecond) {
+        lastDisplayedSecond = wholeSeconds;
+        updateHud();
+      }
       updatePlayer(dt);
       updateSamples(dt);
       updateObstacles(dt);
@@ -1027,6 +1048,8 @@
   const gameHud = document.getElementById("gameHud");
   const scoreValue = document.getElementById("scoreValue");
   const sampleCountValue = document.getElementById("sampleCountValue");
+  const levelValue = document.getElementById("levelValue");
+  const timerValue = document.getElementById("timerValue");
   const infoPanel = document.getElementById("infoPanel");
   const infoPanelTitle = document.getElementById("infoPanelTitle");
   const infoPanelBody = document.getElementById("infoPanelBody");
@@ -1035,9 +1058,18 @@
   const levelSelectBtn = document.getElementById("levelSelectBtn");
   const closePanelBtn = document.getElementById("closePanelBtn");
 
+  function formatTimer(totalSeconds) {
+    const secs = Math.floor(totalSeconds);
+    const mins = Math.floor(secs / 60);
+    const rem = secs % 60;
+    return `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+  }
+
   function updateHud() {
     scoreValue.textContent = String(score);
     sampleCountValue.textContent = String(collectedCount);
+    levelValue.textContent = String(level);
+    timerValue.textContent = formatTimer(gameTimer);
   }
 
   function openPanel(title, htmlContent) {
@@ -1057,6 +1089,9 @@
     isPlaying = true;
     score = 0;
     collectedCount = 0;
+    level = 1;
+    gameTimer = 0;
+    lastDisplayedSecond = -1;
     samples.length = 0;
     obstacles.length = 0;
     obstacleSpawnTimer = 0;
