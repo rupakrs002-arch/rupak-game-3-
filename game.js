@@ -36,6 +36,20 @@
   const particles = [];
   let particleTimer = 0;
 
+  // Phase 6: Collectible space samples state
+  const MAX_SAMPLES = 7;
+  const SAMPLE_TYPES = [
+    { name: "crystal", points: 10, radius: 13, color: "#6ef3ff", glow: "rgba(110, 243, 255, 0.65)", rgb: "110, 243, 255" },
+    { name: "orb", points: 20, radius: 12, color: "#ffd86b", glow: "rgba(255, 216, 107, 0.65)", rgb: "255, 216, 107" },
+    { name: "star", points: 35, radius: 14, color: "#ff86e2", glow: "rgba(255, 134, 226, 0.7)", rgb: "255, 134, 226" },
+  ];
+  const samples = [];
+  const collectEffects = [];
+  const floatingTexts = [];
+  let score = 0;
+  let collectedCount = 0;
+  let sampleSpawnTimer = 0;
+
   function createStars() {
     stars = [];
     for (const layer of STAR_LAYERS) {
@@ -266,11 +280,216 @@
     }
   }
 
+  function spawnSample() {
+    const type = SAMPLE_TYPES[Math.floor(Math.random() * SAMPLE_TYPES.length)];
+    const marginX = 72;
+    const marginY = 92;
+    let x = marginX + Math.random() * Math.max(40, width - marginX * 2);
+    let y = marginY + Math.random() * Math.max(40, height - marginY - 56);
+
+    // Avoid spawning right on top of the player
+    if (Math.hypot(x - player.x, y - player.y) < 110) {
+      x = player.x < width * 0.5 ? width * 0.72 : width * 0.28;
+    }
+
+    samples.push({
+      x,
+      y,
+      baseY: y,
+      type,
+      phase: Math.random() * Math.PI * 2,
+      rotation: Math.random() * Math.PI * 2,
+      rotSpeed: (Math.random() < 0.5 ? -1 : 1) * (1.2 + Math.random() * 1.4),
+      scale: 0,
+    });
+  }
+
+  function triggerCollectAnimation(sample) {
+    // Expanding glow ring
+    collectEffects.push({
+      x: sample.x,
+      y: sample.y,
+      radius: sample.type.radius,
+      maxRadius: sample.type.radius * 4.2,
+      life: 0,
+      maxLife: 0.42,
+      rgb: sample.type.rgb,
+    });
+
+    // Burst of glowing sparkles
+    for (let i = 0; i < 14; i++) {
+      const angle = (Math.PI * 2 * i) / 14 + (Math.random() - 0.5) * 0.35;
+      const speed = 75 + Math.random() * 135;
+      particles.push({
+        x: sample.x,
+        y: sample.y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        radius: 2 + Math.random() * 2.8,
+        life: 0,
+        maxLife: 0.35 + Math.random() * 0.35,
+        color: sample.type.rgb,
+      });
+    }
+
+    // Floating score popup
+    floatingTexts.push({
+      x: sample.x,
+      y: sample.y - 10,
+      text: `+${sample.type.points}`,
+      color: sample.type.color,
+      life: 0,
+      maxLife: 0.75,
+    });
+  }
+
+  function updateSamples(dt) {
+    sampleSpawnTimer += dt;
+    if (samples.length < MAX_SAMPLES && sampleSpawnTimer >= 0.75) {
+      sampleSpawnTimer = 0;
+      spawnSample();
+    }
+
+    for (let i = samples.length - 1; i >= 0; i--) {
+      const s = samples[i];
+      s.phase += dt * 3.1;
+      s.rotation += s.rotSpeed * dt;
+      s.y = s.baseY + Math.sin(s.phase) * 7;
+      s.scale = Math.min(1, s.scale + dt * 4.5);
+
+      const dist = Math.hypot(player.x - s.x, player.y - s.y);
+      if (dist < player.cometRadius + s.type.radius + 8) {
+        score += s.type.points;
+        collectedCount += 1;
+        updateHud();
+        triggerCollectAnimation(s);
+        samples.splice(i, 1);
+      }
+    }
+
+    for (let i = collectEffects.length - 1; i >= 0; i--) {
+      const fx = collectEffects[i];
+      fx.life += dt;
+      if (fx.life >= fx.maxLife) {
+        collectEffects.splice(i, 1);
+        continue;
+      }
+      const t = fx.life / fx.maxLife;
+      fx.radius = fx.maxRadius * (1 - Math.pow(1 - t, 3));
+    }
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.life += dt;
+      if (ft.life >= ft.maxLife) {
+        floatingTexts.splice(i, 1);
+        continue;
+      }
+      ft.y -= 48 * dt;
+    }
+  }
+
+  function drawSamples() {
+    for (const s of samples) {
+      const pulse = 0.85 + 0.15 * Math.sin(s.phase * 1.8);
+      const r = s.type.radius * s.scale;
+
+      ctx.save();
+      ctx.translate(s.x, s.y);
+
+      // Outer glowing aura
+      const aura = ctx.createRadialGradient(0, 0, r * 0.15, 0, 0, r * 2.2 * pulse);
+      aura.addColorStop(0, s.type.glow);
+      aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 2.2 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.rotate(s.rotation);
+      ctx.fillStyle = s.type.color;
+      ctx.shadowColor = s.type.color;
+      ctx.shadowBlur = 14;
+
+      if (s.type.name === "crystal") {
+        // Diamond crystal shard
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 1.25);
+        ctx.lineTo(r * 0.78, 0);
+        ctx.lineTo(0, r * 1.25);
+        ctx.lineTo(-r * 0.78, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 0.7);
+        ctx.lineTo(r * 0.32, 0);
+        ctx.lineTo(0, r * 0.25);
+        ctx.lineTo(-r * 0.32, 0);
+        ctx.closePath();
+        ctx.fill();
+      } else if (s.type.name === "orb") {
+        // Glowing solar orb with inner core
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.7)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 1.35, r * 0.45, 0.5, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        // 4-point star fragment
+        ctx.beginPath();
+        for (let p = 0; p < 8; p++) {
+          const angle = (Math.PI / 4) * p;
+          const dist = p % 2 === 0 ? r * 1.25 : r * 0.45;
+          const px = Math.cos(angle) * dist;
+          const py = Math.sin(angle) * dist;
+          if (p === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+  }
+
+  function drawCollectEffects() {
+    ctx.save();
+    for (const fx of collectEffects) {
+      const alpha = 1 - fx.life / fx.maxLife;
+      ctx.strokeStyle = `rgba(${fx.rgb}, ${alpha * 0.9})`;
+      ctx.lineWidth = Math.max(1.5, 4.5 * alpha);
+      ctx.beginPath();
+      ctx.arc(fx.x, fx.y, fx.radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.textAlign = "center";
+    ctx.font = "800 18px 'Segoe UI', system-ui, sans-serif";
+    for (const ft of floatingTexts) {
+      const alpha = 1 - ft.life / ft.maxLife;
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
   function update(dt) {
     elapsedTime += dt;
     updateEnvironment(dt);
     if (isPlaying) {
       updatePlayer(dt);
+      updateSamples(dt);
     }
   }
 
@@ -580,7 +799,9 @@
     ctx.globalAlpha = 1;
 
     if (isPlaying) {
+      drawSamples();
       drawPlayer();
+      drawCollectEffects();
     }
   }
 
@@ -612,6 +833,7 @@
       isPlaying = false;
       player.vx = 0;
       player.vy = 0;
+      gameHud.classList.add("hidden");
       mainMenu.classList.remove("hidden");
     }
   });
@@ -620,8 +842,11 @@
     keys.delete(event.code);
   });
 
-  // Main menu interactions
+  // Main menu & HUD interactions
   const mainMenu = document.getElementById("mainMenu");
+  const gameHud = document.getElementById("gameHud");
+  const scoreValue = document.getElementById("scoreValue");
+  const sampleCountValue = document.getElementById("sampleCountValue");
   const infoPanel = document.getElementById("infoPanel");
   const infoPanelTitle = document.getElementById("infoPanelTitle");
   const infoPanelBody = document.getElementById("infoPanelBody");
@@ -629,6 +854,11 @@
   const howToPlayBtn = document.getElementById("howToPlayBtn");
   const levelSelectBtn = document.getElementById("levelSelectBtn");
   const closePanelBtn = document.getElementById("closePanelBtn");
+
+  function updateHud() {
+    scoreValue.textContent = String(score);
+    sampleCountValue.textContent = String(collectedCount);
+  }
 
   function openPanel(title, htmlContent) {
     infoPanelTitle.textContent = title;
@@ -643,12 +873,22 @@
   playBtn.addEventListener("click", () => {
     closePanel();
     mainMenu.classList.add("hidden");
+    gameHud.classList.remove("hidden");
     isPlaying = true;
+    score = 0;
+    collectedCount = 0;
+    samples.length = 0;
+    collectEffects.length = 0;
+    floatingTexts.length = 0;
+    particles.length = 0;
+    updateHud();
     player.x = width * 0.35;
     player.y = height * 0.5;
-    player.targetX = player.x;
-    player.targetY = player.y;
-    particles.length = 0;
+    player.vx = 0;
+    player.vy = 0;
+    for (let i = 0; i < MAX_SAMPLES; i++) {
+      spawnSample();
+    }
   });
 
   howToPlayBtn.addEventListener("click", () => {

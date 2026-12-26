@@ -9,6 +9,17 @@
 <body>
   <canvas id="gameCanvas" aria-label="COMET RIDER Game Canvas"></canvas>
 
+  <div id="gameHud" class="game-hud hidden" aria-live="polite">
+    <div class="hud-pill">
+      <span class="hud-label">SCORE</span>
+      <span id="scoreValue" class="hud-value">0</span>
+    </div>
+    <div class="hud-pill hud-pill-subtle">
+      <span class="hud-label">SAMPLES</span>
+      <span id="sampleCountValue" class="hud-value">0</span>
+    </div>
+  </div>
+
   <main id="mainMenu" class="menu-overlay" aria-label="Main Menu">
     <div class="menu-card">
       <div class="title-group">
