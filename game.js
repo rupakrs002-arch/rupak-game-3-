@@ -2,11 +2,18 @@
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
 
-  const STAR_COUNT = 180;
+  const STAR_LAYERS = [
+    { count: 110, speed: 18, sizeMin: 0.4, sizeMax: 1.0, alphaMin: 0.25, alphaMax: 0.55 },
+    { count: 70, speed: 46, sizeMin: 0.8, sizeMax: 1.5, alphaMin: 0.4, alphaMax: 0.8 },
+    { count: 35, speed: 95, sizeMin: 1.3, sizeMax: 2.2, alphaMin: 0.6, alphaMax: 1.0 },
+  ];
   let width = 0;
   let height = 0;
   let dpr = 1;
   let stars = [];
+  let nebulae = [];
+  let galaxies = [];
+  let planets = [];
   let lastTime = 0;
   let elapsedTime = 0;
   let isPlaying = false;
@@ -30,14 +37,67 @@
   let particleTimer = 0;
 
   function createStars() {
-    stars = Array.from({ length: STAR_COUNT }, () => ({
+    stars = [];
+    for (const layer of STAR_LAYERS) {
+      for (let i = 0; i < layer.count; i++) {
+        stars.push({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          radius: layer.sizeMin + Math.random() * (layer.sizeMax - layer.sizeMin),
+          baseAlpha: layer.alphaMin + Math.random() * (layer.alphaMax - layer.alphaMin),
+          speed: layer.speed * (0.85 + Math.random() * 0.3),
+          twinkleSpeed: Math.random() * 1.6 + 0.5,
+          twinklePhase: Math.random() * Math.PI * 2,
+          color: Math.random() < 0.16 ? "#b8d4ff" : Math.random() < 0.09 ? "#ffe7c2" : "#ffffff",
+        });
+      }
+    }
+  }
+
+  function createNebulae() {
+    const palettes = [
+      ["rgba(92, 62, 185, 0.16)", "rgba(38, 18, 92, 0.06)"],
+      ["rgba(28, 118, 186, 0.14)", "rgba(12, 48, 96, 0.05)"],
+      ["rgba(162, 64, 152, 0.12)", "rgba(56, 18, 72, 0.04)"],
+      ["rgba(44, 168, 162, 0.11)", "rgba(14, 58, 68, 0.04)"],
+    ];
+    nebulae = Array.from({ length: 5 }, (_, i) => {
+      const palette = palettes[i % palettes.length];
+      return {
+        x: Math.random() * width,
+        y: Math.random() * height,
+        radius: Math.max(width, height) * (0.22 + Math.random() * 0.16),
+        speed: 6 + Math.random() * 6,
+        colorInner: palette[0],
+        colorMid: palette[1],
+      };
+    });
+  }
+
+  function createGalaxies() {
+    galaxies = Array.from({ length: 3 }, () => ({
       x: Math.random() * width,
-      y: Math.random() * height,
-      radius: Math.random() * 1.6 + 0.4,
-      baseAlpha: Math.random() * 0.65 + 0.35,
-      twinkleSpeed: Math.random() * 1.5 + 0.5,
-      twinklePhase: Math.random() * Math.PI * 2,
-      color: Math.random() < 0.15 ? "#b8d4ff" : Math.random() < 0.08 ? "#ffe7c2" : "#ffffff",
+      y: height * (0.12 + Math.random() * 0.76),
+      radiusX: 48 + Math.random() * 44,
+      radiusY: 16 + Math.random() * 14,
+      tilt: (Math.random() - 0.5) * 0.85,
+      speed: 3 + Math.random() * 3,
+      hue: Math.random() < 0.5 ? "180, 210, 255" : "230, 195, 255",
+      alpha: 0.22 + Math.random() * 0.14,
+    }));
+  }
+
+  function createPlanets() {
+    const presets = [
+      { radius: 42, c1: "#ffd7a8", c2: "#c26b4a", c3: "#3a1c28", ring: true, ringColor: "rgba(255, 224, 185, 0.38)", speed: 20 },
+      { radius: 28, c1: "#9ce8ff", c2: "#2e7ab8", c3: "#0c224a", ring: false, speed: 14 },
+      { radius: 60, c1: "#d2b5ff", c2: "#6b43a8", c3: "#1d103b", ring: true, ringColor: "rgba(200, 175, 255, 0.28)", speed: 10 },
+    ];
+    planets = presets.map((preset, idx) => ({
+      ...preset,
+      x: width * (0.22 + idx * 0.34),
+      y: height * (0.2 + ((idx * 0.29) % 0.62)),
+      ringTilt: -0.26 + idx * 0.16,
     }));
   }
 
@@ -61,6 +121,9 @@
     }
 
     createStars();
+    createNebulae();
+    createGalaxies();
+    createPlanets();
   }
 
   function spawnCometParticle() {
@@ -136,13 +199,135 @@
     }
   }
 
-  function update(dt) {
-    elapsedTime += dt;
+  function updateEnvironment(dt) {
+    const speedFactor = isPlaying ? 1.35 : 0.75;
+
+    for (const neb of nebulae) {
+      neb.x -= neb.speed * speedFactor * dt;
+      if (neb.x + neb.radius < 0) {
+        neb.x = width + neb.radius;
+        neb.y = Math.random() * height;
+      }
+    }
+
+    for (const gal of galaxies) {
+      gal.x -= gal.speed * speedFactor * dt;
+      if (gal.x + gal.radiusX * 1.6 < 0) {
+        gal.x = width + gal.radiusX * 1.6;
+        gal.y = height * (0.12 + Math.random() * 0.76);
+      }
+    }
+
+    for (const planet of planets) {
+      planet.x -= planet.speed * speedFactor * dt;
+      const pad = planet.radius * 2.2;
+      if (planet.x + pad < 0) {
+        planet.x = width + pad;
+        planet.y = height * (0.15 + Math.random() * 0.7);
+      }
+    }
+
     for (const star of stars) {
       star.twinklePhase += star.twinkleSpeed * dt;
+      star.x -= star.speed * speedFactor * dt;
+      if (star.x < -4) {
+        star.x = width + 4;
+        star.y = Math.random() * height;
+      }
     }
+  }
+
+  function update(dt) {
+    elapsedTime += dt;
+    updateEnvironment(dt);
     if (isPlaying) {
       updatePlayer(dt);
+    }
+  }
+
+  function drawNebulae() {
+    ctx.save();
+    for (const neb of nebulae) {
+      const grad = ctx.createRadialGradient(neb.x, neb.y, neb.radius * 0.08, neb.x, neb.y, neb.radius);
+      grad.addColorStop(0, neb.colorInner);
+      grad.addColorStop(0.5, neb.colorMid);
+      grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(neb.x, neb.y, neb.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawGalaxies() {
+    ctx.save();
+    for (const gal of galaxies) {
+      ctx.save();
+      ctx.translate(gal.x, gal.y);
+      ctx.rotate(gal.tilt);
+
+      // Soft galactic disc
+      const disc = ctx.createRadialGradient(0, 0, 2, 0, 0, gal.radiusX);
+      disc.addColorStop(0, `rgba(255, 250, 240, ${gal.alpha * 1.4})`);
+      disc.addColorStop(0.35, `rgba(${gal.hue}, ${gal.alpha})`);
+      disc.addColorStop(1, `rgba(${gal.hue}, 0)`);
+
+      ctx.fillStyle = disc;
+      ctx.scale(1, gal.radiusY / gal.radiusX);
+      ctx.beginPath();
+      ctx.arc(0, 0, gal.radiusX, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function drawPlanets() {
+    for (const planet of planets) {
+      ctx.save();
+      ctx.translate(planet.x, planet.y);
+
+      // Atmospheric halo
+      const halo = ctx.createRadialGradient(0, 0, planet.radius * 0.75, 0, 0, planet.radius * 1.42);
+      halo.addColorStop(0, "rgba(180, 220, 255, 0.2)");
+      halo.addColorStop(1, "rgba(180, 220, 255, 0)");
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(0, 0, planet.radius * 1.42, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Shaded planet body
+      const grad = ctx.createRadialGradient(
+        -planet.radius * 0.35,
+        -planet.radius * 0.35,
+        planet.radius * 0.1,
+        0,
+        0,
+        planet.radius * 1.1
+      );
+      grad.addColorStop(0, planet.c1);
+      grad.addColorStop(0.55, planet.c2);
+      grad.addColorStop(1, planet.c3);
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, planet.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Optional ring
+      if (planet.ring) {
+        ctx.save();
+        ctx.rotate(planet.ringTilt);
+        ctx.strokeStyle = planet.ringColor;
+        ctx.lineWidth = Math.max(4, planet.radius * 0.14);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, planet.radius * 1.85, planet.radius * 0.42, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.restore();
     }
   }
 
@@ -350,7 +535,11 @@
     ctx.fillStyle = bgGradient;
     ctx.fillRect(0, 0, width, height);
 
-    // Draw twinkling stars
+    drawNebulae();
+    drawGalaxies();
+    drawPlanets();
+
+    // Draw twinkling parallax stars
     for (const star of stars) {
       const twinkle = 0.75 + 0.25 * Math.sin(star.twinklePhase);
       ctx.globalAlpha = star.baseAlpha * twinkle;
