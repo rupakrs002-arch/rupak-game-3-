@@ -7,7 +7,39 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <canvas id="gameCanvas" aria-label="COMET RAIDER Game Canvas"></canvas>
+  <canvas id="gameCanvas" aria-label="COMET RIDER Game Canvas"></canvas>
+
+  <main id="mainMenu" class="menu-overlay" aria-label="Main Menu">
+    <div class="menu-card">
+      <div class="title-group">
+        <p class="eyebrow">DEEP SPACE ARCADE</p>
+        <h1 class="game-title">COMET RIDER</h1>
+      </div>
+
+      <nav class="menu-buttons" aria-label="Menu Options">
+        <button id="playBtn" class="menu-btn menu-btn-primary" type="button">
+          <span class="btn-text">Play</span>
+        </button>
+        <button id="howToPlayBtn" class="menu-btn" type="button">
+          <span class="btn-text">How to Play</span>
+        </button>
+        <button id="levelSelectBtn" class="menu-btn" type="button">
+          <span class="btn-text">Level Selection</span>
+        </button>
+      </nav>
+    </div>
+  </main>
+
+  <section id="infoPanel" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="infoPanelTitle">
+    <div class="modal-card">
+      <h2 id="infoPanelTitle" class="modal-title"></h2>
+      <div id="infoPanelBody" class="modal-body"></div>
+      <button id="closePanelBtn" class="menu-btn modal-close-btn" type="button">
+        <span class="btn-text">Back to Menu</span>
+      </button>
+    </div>
+  </section>
+
   <script src="game.js"></script>
 </body>
 </html>

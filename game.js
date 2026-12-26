@@ -87,4 +87,56 @@
   window.addEventListener("resize", resizeCanvas);
   resizeCanvas();
   requestAnimationFrame(gameLoop);
+
+  // Main menu interactions
+  const infoPanel = document.getElementById("infoPanel");
+  const infoPanelTitle = document.getElementById("infoPanelTitle");
+  const infoPanelBody = document.getElementById("infoPanelBody");
+  const playBtn = document.getElementById("playBtn");
+  const howToPlayBtn = document.getElementById("howToPlayBtn");
+  const levelSelectBtn = document.getElementById("levelSelectBtn");
+  const closePanelBtn = document.getElementById("closePanelBtn");
+
+  function openPanel(title, htmlContent) {
+    infoPanelTitle.textContent = title;
+    infoPanelBody.innerHTML = htmlContent;
+    infoPanel.classList.remove("hidden");
+  }
+
+  function closePanel() {
+    infoPanel.classList.add("hidden");
+  }
+
+  playBtn.addEventListener("click", () => {
+    openPanel(
+      "Launch Ready",
+      "<p>Gameplay will be added in the next phase.</p><p>Prepare to ride the comets!</p>"
+    );
+  });
+
+  howToPlayBtn.addEventListener("click", () => {
+    openPanel(
+      "How to Play",
+      "<p>Steer your ship through deep space and dodge incoming comets.</p><p>Controls and scoring mechanics will be added in Phase 3.</p>"
+    );
+  });
+
+  levelSelectBtn.addEventListener("click", () => {
+    openPanel(
+      "Level Selection",
+      `<p>Choose a sector (coming soon):</p>
+       <div class="level-grid">
+         <button class="level-chip" type="button">Sector 1</button>
+         <button class="level-chip" type="button">Sector 2</button>
+         <button class="level-chip" type="button">Sector 3</button>
+       </div>`
+    );
+  });
+
+  closePanelBtn.addEventListener("click", closePanel);
+  infoPanel.addEventListener("click", (event) => {
+    if (event.target === infoPanel) {
+      closePanel();
+    }
+  });
 })();
