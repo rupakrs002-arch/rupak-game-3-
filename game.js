@@ -46,7 +46,7 @@
   let particleTimer = 0;
 
   // Phase 6: Collectible space samples state
-  const MAX_SAMPLES = 7;
+  const LEVEL1_SAMPLE_COUNT = 10;
   const SAMPLE_TYPES = [
     { name: "crystal", points: 10, radius: 13, color: "#6ef3ff", glow: "rgba(110, 243, 255, 0.65)", rgb: "110, 243, 255" },
     { name: "orb", points: 20, radius: 12, color: "#ffd86b", glow: "rgba(255, 216, 107, 0.65)", rgb: "255, 216, 107" },
@@ -492,13 +492,37 @@
     });
   }
 
-  function updateSamples(dt) {
-    sampleSpawnTimer += dt;
-    if (samples.length < MAX_SAMPLES && sampleSpawnTimer >= 0.75) {
-      sampleSpawnTimer = 0;
-      spawnSample();
-    }
+  function spawnLevel1Samples() {
+    samples.length = 0;
+    const layout = [
+      [0.24, 0.34, 0],
+      [0.36, 0.24, 1],
+      [0.50, 0.32, 0],
+      [0.64, 0.24, 2],
+      [0.78, 0.34, 0],
+      [0.26, 0.66, 1],
+      [0.42, 0.72, 0],
+      [0.56, 0.62, 2],
+      [0.70, 0.74, 1],
+      [0.82, 0.56, 0],
+    ];
 
+    layout.forEach(([nx, ny, typeIdx], idx) => {
+      const y = height * ny;
+      samples.push({
+        x: width * nx,
+        y,
+        baseY: y,
+        type: SAMPLE_TYPES[typeIdx],
+        phase: idx * 0.6,
+        rotation: idx * 0.4,
+        rotSpeed: (idx % 2 === 0 ? 1 : -1) * 1.4,
+        scale: 0.2,
+      });
+    });
+  }
+
+  function updateSamples(dt) {
     for (let i = samples.length - 1; i >= 0; i--) {
       const s = samples[i];
       s.phase += dt * 3.1;
@@ -510,21 +534,18 @@
       if (dist < player.hitboxRadius + s.type.radius + 10) {
         score += s.type.points;
         collectedCount += 1;
-        const nextLevel = 1 + Math.floor(score / 100);
-        if (nextLevel > level) {
-          level = nextLevel;
-          floatingTexts.push({
-            x: width * 0.5,
-            y: height * 0.24,
-            text: `LEVEL ${level}!`,
-            color: "#c084fc",
-            life: 0,
-            maxLife: 1.1,
-          });
-        }
         updateHud();
         triggerCollectAnimation(s);
         samples.splice(i, 1);
+
+        if (collectedCount >= LEVEL1_SAMPLE_COUNT) {
+          isPlaying = false;
+          controlsHint.classList.add("hidden");
+          openPanel(
+            "Level 1 Complete!",
+            `<p>Great flying, Comet Rider!</p><p>You collected all <strong>${LEVEL1_SAMPLE_COUNT}</strong> samples.</p><p>Final Score: <strong>${score}</strong></p>`
+          );
+        }
       }
     }
 
@@ -801,15 +822,9 @@
     elapsedTime += dt;
     updateEnvironment(dt);
     if (isPlaying) {
-      gameTimer += dt;
-      const wholeSeconds = Math.floor(gameTimer);
-      if (wholeSeconds !== lastDisplayedSecond) {
-        lastDisplayedSecond = wholeSeconds;
-        updateHud();
-      }
       updatePlayer(dt);
       updateSamples(dt);
-      updateObstacles(dt);
+      // Level 1 is a relaxed training level: no moving obstacles or timer pressure
     }
   }
 
@@ -1173,6 +1188,7 @@
       player.vx = 0;
       player.vy = 0;
       gameHud.classList.add("hidden");
+      controlsHint.classList.add("hidden");
       mainMenu.classList.remove("hidden");
     }
   });
@@ -1184,6 +1200,8 @@
   // Main menu & HUD interactions
   const mainMenu = document.getElementById("mainMenu");
   const gameHud = document.getElementById("gameHud");
+  const controlsHint = document.getElementById("controlsHint");
+  const timerPill = document.getElementById("timerPill");
   const scoreValue = document.getElementById("scoreValue");
   const sampleCountValue = document.getElementById("sampleCountValue");
   const levelValue = document.getElementById("levelValue");
@@ -1234,9 +1252,9 @@
 
   function updateHud() {
     scoreValue.textContent = String(score);
-    sampleCountValue.textContent = String(collectedCount);
+    sampleCountValue.textContent = `${collectedCount}/${LEVEL1_SAMPLE_COUNT}`;
     levelValue.textContent = String(level);
-    timerValue.textContent = formatTimer(gameTimer);
+    timerValue.textContent = "FREE";
   }
 
   function openPanel(title, htmlContent) {
@@ -1254,6 +1272,7 @@
     closePanel();
     mainMenu.classList.add("hidden");
     gameHud.classList.remove("hidden");
+    controlsHint.classList.remove("hidden");
     isPlaying = true;
     score = 0;
     collectedCount = 0;
@@ -1269,14 +1288,12 @@
     floatingTexts.length = 0;
     particles.length = 0;
     updateHud();
-    player.x = width * 0.35;
+    player.x = width * 0.14;
     player.y = height * 0.5;
     player.vx = 0;
     player.vy = 0;
     player.invulnTimer = 0;
-    for (let i = 0; i < MAX_SAMPLES; i++) {
-      spawnSample();
-    }
+    spawnLevel1Samples();
   });
 
   howToPlayBtn.addEventListener("click", () => {
@@ -1303,6 +1320,11 @@
   closePanelBtn.addEventListener("click", () => {
     playButtonSound();
     closePanel();
+    if (!isPlaying) {
+      gameHud.classList.add("hidden");
+      controlsHint.classList.add("hidden");
+      mainMenu.classList.remove("hidden");
+    }
   });
   infoPanel.addEventListener("click", (event) => {
     if (event.target === infoPanel) {

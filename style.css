@@ -381,3 +381,31 @@ body {
   accent-color: #62d8ff;
   cursor: pointer;
 }
+
+.controls-hint {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: linear-gradient(160deg, rgba(14, 26, 58, 0.78), rgba(6, 11, 26, 0.86));
+  border: 1px solid rgba(110, 200, 255, 0.28);
+  color: #cfe7ff;
+  font-size: 0.86rem;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.controls-hint.hidden {
+  opacity: 0;
+  transform: translate(-50%, 10px);
+}
+
+.controls-hint strong {
+  color: #6ef3ff;
+}
