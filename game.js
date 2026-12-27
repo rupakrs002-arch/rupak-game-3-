@@ -80,13 +80,28 @@
     }
   }
 
+  // Phase 12: Level 2 environment state
+  const LEVEL2_SAMPLE_COUNT = 12;
+  const LEVEL2_DEBRIS_COUNT = 6;
+  const LEVEL2_MINE_COUNT = 3;
+  const spaceDebris = [];
+  const plasmaMines = [];
+
   function createNebulae() {
-    const palettes = [
-      ["rgba(92, 62, 185, 0.16)", "rgba(38, 18, 92, 0.06)"],
-      ["rgba(28, 118, 186, 0.14)", "rgba(12, 48, 96, 0.05)"],
-      ["rgba(162, 64, 152, 0.12)", "rgba(56, 18, 72, 0.04)"],
-      ["rgba(44, 168, 162, 0.11)", "rgba(14, 58, 68, 0.04)"],
-    ];
+    const palettes =
+      level >= 2
+        ? [
+            ["rgba(190, 56, 88, 0.18)", "rgba(84, 16, 46, 0.06)"],
+            ["rgba(214, 108, 42, 0.14)", "rgba(92, 34, 12, 0.05)"],
+            ["rgba(148, 48, 178, 0.14)", "rgba(54, 16, 78, 0.05)"],
+            ["rgba(220, 74, 126, 0.12)", "rgba(72, 18, 42, 0.04)"],
+          ]
+        : [
+            ["rgba(92, 62, 185, 0.16)", "rgba(38, 18, 92, 0.06)"],
+            ["rgba(28, 118, 186, 0.14)", "rgba(12, 48, 96, 0.05)"],
+            ["rgba(162, 64, 152, 0.12)", "rgba(56, 18, 72, 0.04)"],
+            ["rgba(44, 168, 162, 0.11)", "rgba(14, 58, 68, 0.04)"],
+          ];
     nebulae = Array.from({ length: 5 }, (_, i) => {
       const palette = palettes[i % palettes.length];
       return {
@@ -563,7 +578,8 @@
         triggerCollectAnimation(s);
         samples.splice(i, 1);
 
-        if (collectedCount >= LEVEL1_SAMPLE_COUNT) {
+        const targetCount = level >= 2 ? LEVEL2_SAMPLE_COUNT : LEVEL1_SAMPLE_COUNT;
+        if (collectedCount >= targetCount) {
           isPlaying = false;
           player.vx = 0;
           player.vy = 0;
@@ -842,13 +858,145 @@
     }
   }
 
+  function spawnLevel2Debris() {
+    spaceDebris.length = 0;
+    for (let i = 0; i < LEVEL2_DEBRIS_COUNT; i++) {
+      spaceDebris.push({
+        x: Math.random() * width,
+        y: 80 + Math.random() * Math.max(80, height - 160),
+        w: 16 + Math.random() * 18,
+        h: 6 + Math.random() * 8,
+        speed: 145 + Math.random() * 110,
+        rotation: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() < 0.5 ? -1 : 1) * (1.2 + Math.random() * 2.0),
+      });
+    }
+  }
+
+  function spawnLevel2Mines() {
+    plasmaMines.length = 0;
+    for (let i = 0; i < LEVEL2_MINE_COUNT; i++) {
+      const y = height * (0.22 + i * 0.28);
+      plasmaMines.push({
+        x: width * (0.62 + i * 0.16) + Math.random() * 90,
+        y,
+        baseY: y,
+        radius: 17,
+        speed: 75 + Math.random() * 35,
+        bobPhase: Math.random() * Math.PI * 2,
+        pulsePhase: Math.random() * Math.PI * 2,
+      });
+    }
+  }
+
+  function updateLevel2Hazards(dt) {
+    // Tumbling space debris
+    for (const d of spaceDebris) {
+      d.x -= d.speed * dt;
+      d.rotation += d.rotSpeed * dt;
+      if (d.x < -40) {
+        d.x = width + 40;
+        d.y = 80 + Math.random() * Math.max(80, height - 160);
+      }
+      const dist = Math.hypot(player.x - d.x, player.y - d.y);
+      if (dist < player.hitboxRadius + Math.max(d.w, d.h) * 0.5 && player.invulnTimer <= 0) {
+        triggerObstacleHit({ x: d.x, y: d.y, radius: Math.max(d.w, d.h) * 0.5 });
+      }
+    }
+
+    // Pulsing plasma energy mines
+    for (const m of plasmaMines) {
+      m.x -= m.speed * dt;
+      m.bobPhase += dt * 2.1;
+      m.pulsePhase += dt * 5.2;
+      m.y = m.baseY + Math.sin(m.bobPhase) * 32;
+      if (m.x < -50) {
+        m.x = width + 60;
+        m.baseY = 100 + Math.random() * Math.max(80, height - 200);
+      }
+      const dist = Math.hypot(player.x - m.x, player.y - m.y);
+      if (dist < player.hitboxRadius + m.radius * 0.9 && player.invulnTimer <= 0) {
+        triggerObstacleHit({ x: m.x, y: m.y, radius: m.radius });
+      }
+    }
+  }
+
+  function drawLevel2Hazards() {
+    // Draw tumbling metallic space debris
+    for (const d of spaceDebris) {
+      ctx.save();
+      ctx.translate(d.x, d.y);
+      ctx.rotate(d.rotation);
+      ctx.fillStyle = "#8a99ad";
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.rect(-d.w / 2, -d.h / 2, d.w, d.h);
+      ctx.fill();
+      ctx.stroke();
+
+      // Caution stripe
+      ctx.fillStyle = "#f59e0b";
+      ctx.fillRect(-d.w * 0.15, -d.h / 2, d.w * 0.3, d.h);
+      ctx.restore();
+    }
+
+    // Draw pulsing plasma mines
+    for (const m of plasmaMines) {
+      const pulse = 0.85 + 0.18 * Math.sin(m.pulsePhase);
+      ctx.save();
+      ctx.translate(m.x, m.y);
+
+      const aura = ctx.createRadialGradient(0, 0, m.radius * 0.2, 0, 0, m.radius * 2.1 * pulse);
+      aura.addColorStop(0, "rgba(255, 72, 92, 0.7)");
+      aura.addColorStop(1, "rgba(255, 72, 92, 0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, m.radius * 2.1 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Outer spikes
+      ctx.strokeStyle = "#ff5c77";
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 6; i++) {
+        const angle = (Math.PI / 3) * i + elapsedTime * 0.8;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(angle) * (m.radius * 0.6), Math.sin(angle) * (m.radius * 0.6));
+        ctx.lineTo(Math.cos(angle) * (m.radius * 1.25), Math.sin(angle) * (m.radius * 1.25));
+        ctx.stroke();
+      }
+
+      // Core
+      ctx.fillStyle = "#2b0d1b";
+      ctx.beginPath();
+      ctx.arc(0, 0, m.radius * 0.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = `rgba(255, 96, 122, ${0.75 + 0.25 * Math.sin(m.pulsePhase)})`;
+      ctx.beginPath();
+      ctx.arc(0, 0, m.radius * 0.42, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+
   function update(dt) {
     elapsedTime += dt;
     updateEnvironment(dt);
     if (isPlaying) {
       updatePlayer(dt);
       updateSamples(dt);
-      // Level 1 is a relaxed training level: no moving obstacles or timer pressure
+      if (level >= 2) {
+        gameTimer += dt;
+        const wholeSeconds = Math.floor(gameTimer);
+        if (wholeSeconds !== lastDisplayedSecond) {
+          lastDisplayedSecond = wholeSeconds;
+          updateHud();
+        }
+        updateObstacles(dt);
+        updateLevel2Hazards(dt);
+      }
     }
   }
 
@@ -1137,7 +1285,7 @@
       ctx.translate(sx, sy);
     }
 
-    // Deep space background gradient
+    // Deep space background gradient (different cosmic palette for Level 2)
     const bgGradient = ctx.createRadialGradient(
       width * 0.5,
       height * 0.45,
@@ -1146,9 +1294,15 @@
       height * 0.5,
       Math.max(width, height) * 0.75
     );
-    bgGradient.addColorStop(0, "#0b1124");
-    bgGradient.addColorStop(0.55, "#060914");
-    bgGradient.addColorStop(1, "#020308");
+    if (level >= 2) {
+      bgGradient.addColorStop(0, "#240d21");
+      bgGradient.addColorStop(0.55, "#120614");
+      bgGradient.addColorStop(1, "#050208");
+    } else {
+      bgGradient.addColorStop(0, "#0b1124");
+      bgGradient.addColorStop(0.55, "#060914");
+      bgGradient.addColorStop(1, "#020308");
+    }
 
     ctx.fillStyle = bgGradient;
     ctx.fillRect(-20, -20, width + 40, height + 40);
@@ -1171,6 +1325,9 @@
     if (isPlaying) {
       drawSamples();
       drawObstacles();
+      if (level >= 2) {
+        drawLevel2Hazards();
+      }
       drawPlayer();
       drawCollectEffects();
     }
@@ -1281,10 +1438,11 @@
   }
 
   function updateHud() {
+    const targetCount = level >= 2 ? LEVEL2_SAMPLE_COUNT : LEVEL1_SAMPLE_COUNT;
     scoreValue.textContent = String(score);
-    sampleCountValue.textContent = `${collectedCount}/${LEVEL1_SAMPLE_COUNT}`;
+    sampleCountValue.textContent = `${collectedCount}/${targetCount}`;
     levelValue.textContent = String(level);
-    timerValue.textContent = "FREE";
+    timerValue.textContent = level >= 2 ? formatTimer(gameTimer) : "FREE";
   }
 
   function openPanel(title, htmlContent) {
@@ -1328,6 +1486,9 @@
     collectEffects.length = 0;
     floatingTexts.length = 0;
     particles.length = 0;
+    spaceDebris.length = 0;
+    plasmaMines.length = 0;
+    createNebulae();
     updateHud();
     player.x = width * 0.14;
     player.y = height * 0.5;
@@ -1337,6 +1498,40 @@
     spawnLevel1Samples();
   }
 
+  function startLevel2() {
+    closePanel();
+    hideVictoryScreen();
+    mainMenu.classList.add("hidden");
+    gameHud.classList.remove("hidden");
+    controlsHint.classList.add("hidden");
+    isPlaying = true;
+    level = 2;
+    score = 0;
+    collectedCount = 0;
+    gameTimer = 0;
+    lastDisplayedSecond = -1;
+    samples.length = 0;
+    obstacles.length = 0;
+    obstacleSpawnTimer = 0;
+    screenShake = 0;
+    hitFlash = 0;
+    collectEffects.length = 0;
+    floatingTexts.length = 0;
+    particles.length = 0;
+    createNebulae();
+    updateHud();
+    player.x = width * 0.14;
+    player.y = height * 0.5;
+    player.vx = 0;
+    player.vy = 0;
+    player.invulnTimer = 0;
+    spawnLevel1Samples();
+    spawnSample();
+    spawnSample();
+    spawnLevel2Debris();
+    spawnLevel2Mines();
+  }
+
   playBtn.addEventListener("click", () => {
     playButtonSound();
     startLevel1();
@@ -1344,16 +1539,16 @@
 
   replayLevelBtn.addEventListener("click", () => {
     playButtonSound();
-    startLevel1();
+    if (level >= 2) {
+      startLevel2();
+    } else {
+      startLevel1();
+    }
   });
 
   nextLevelBtn.addEventListener("click", () => {
     playButtonSound();
-    hideVictoryScreen();
-    openPanel(
-      "Level 2 Coming Soon",
-      "<p>You mastered Level 1!</p><p>Level 2 will be unlocked in the next phase.</p>"
-    );
+    startLevel2();
   });
 
   victoryMenuBtn.addEventListener("click", () => {
