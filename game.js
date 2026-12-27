@@ -80,13 +80,20 @@
     }
   }
 
-  // Phase 12 & 13: Level 2 environment & moving blockers state
+  // Phase 12, 13 & 14: Level 2 environment, moving blockers & difficulty state
   const LEVEL2_SAMPLE_COUNT = 12;
-  const LEVEL2_DEBRIS_COUNT = 6;
-  const LEVEL2_MINE_COUNT = 3;
+  const LEVEL2_TIME_LIMIT = 60;
+  const LEVEL2_DEBRIS_COUNT = 7;
+  const LEVEL2_MINE_COUNT = 4;
   const spaceDebris = [];
   const plasmaMines = [];
   const movingBlockers = [];
+
+  function getDifficultyMultiplier() {
+    if (level < 2) return 1;
+    const progress = collectedCount / Math.max(1, LEVEL2_SAMPLE_COUNT);
+    return 1.15 + progress * 0.5; // Smoothly scales 1.15x -> 1.65x
+  }
 
   function createNebulae() {
     const palettes =
@@ -563,6 +570,39 @@
     });
   }
 
+  function spawnLevel2Samples() {
+    samples.length = 0;
+    // Tighter placements woven between blocker lanes for higher skill reward
+    const layout = [
+      [0.26, 0.24, 0],
+      [0.34, 0.50, 2],
+      [0.38, 0.78, 1],
+      [0.47, 0.30, 1],
+      [0.54, 0.50, 2],
+      [0.58, 0.72, 0],
+      [0.65, 0.26, 0],
+      [0.72, 0.44, 1],
+      [0.74, 0.76, 2],
+      [0.82, 0.30, 1],
+      [0.84, 0.54, 0],
+      [0.82, 0.72, 2],
+    ];
+
+    layout.forEach(([nx, ny, typeIdx], idx) => {
+      const y = height * ny;
+      samples.push({
+        x: width * nx,
+        y,
+        baseY: y,
+        type: SAMPLE_TYPES[typeIdx],
+        phase: idx * 0.55,
+        rotation: idx * 0.45,
+        rotSpeed: (idx % 2 === 0 ? 1 : -1) * 1.9,
+        scale: 0.2,
+      });
+    });
+  }
+
   function updateSamples(dt) {
     for (let i = samples.length - 1; i >= 0; i--) {
       const s = samples[i];
@@ -910,10 +950,12 @@
   }
 
   function updateLevel2Hazards(dt) {
+    const diff = getDifficultyMultiplier();
+
     // Tumbling space debris
     for (const d of spaceDebris) {
-      d.x -= d.speed * dt;
-      d.rotation += d.rotSpeed * dt;
+      d.x -= d.speed * diff * dt;
+      d.rotation += d.rotSpeed * diff * dt;
       if (d.x < -40) {
         d.x = width + 40;
         d.y = 80 + Math.random() * Math.max(80, height - 160);
@@ -926,8 +968,8 @@
 
     // Pulsing plasma energy mines
     for (const m of plasmaMines) {
-      m.x -= m.speed * dt;
-      m.bobPhase += dt * 2.1;
+      m.x -= m.speed * diff * dt;
+      m.bobPhase += dt * 2.1 * diff;
       m.pulsePhase += dt * 5.2;
       m.y = m.baseY + Math.sin(m.bobPhase) * 32;
       if (m.x < -50) {
@@ -942,7 +984,7 @@
 
     // Moving blockers (horizontal & vertical patrol patterns)
     for (const b of movingBlockers) {
-      b.phase += (b.speed / Math.max(80, b.range)) * dt;
+      b.phase += ((b.speed * diff) / Math.max(80, b.range)) * dt;
       if (b.mode === "vertical") {
         b.y = b.baseY + Math.sin(b.phase) * b.range;
       } else {
@@ -1067,10 +1109,21 @@
       updateSamples(dt);
       if (level >= 2) {
         gameTimer += dt;
-        const wholeSeconds = Math.floor(gameTimer);
+        const remaining = Math.max(0, LEVEL2_TIME_LIMIT - gameTimer);
+        const wholeSeconds = Math.ceil(remaining);
         if (wholeSeconds !== lastDisplayedSecond) {
           lastDisplayedSecond = wholeSeconds;
           updateHud();
+        }
+        if (remaining <= 0) {
+          isPlaying = false;
+          player.vx = 0;
+          player.vy = 0;
+          openPanel(
+            "Time's Up!",
+            `<p>Level 2 time limit reached.</p><p>Samples collected: <strong>${collectedCount}/${LEVEL2_SAMPLE_COUNT}</strong></p><p>Score: <strong>${score}</strong></p>`
+          );
+          return;
         }
         updateObstacles(dt);
         updateLevel2Hazards(dt);
@@ -1517,10 +1570,11 @@
 
   function updateHud() {
     const targetCount = level >= 2 ? LEVEL2_SAMPLE_COUNT : LEVEL1_SAMPLE_COUNT;
+    const remaining = Math.max(0, LEVEL2_TIME_LIMIT - gameTimer);
     scoreValue.textContent = String(score);
     sampleCountValue.textContent = `${collectedCount}/${targetCount}`;
     levelValue.textContent = String(level);
-    timerValue.textContent = level >= 2 ? formatTimer(gameTimer) : "FREE";
+    timerValue.textContent = level >= 2 ? formatTimer(remaining) : "FREE";
   }
 
   function openPanel(title, htmlContent) {
@@ -1604,9 +1658,7 @@
     player.vx = 0;
     player.vy = 0;
     player.invulnTimer = 0;
-    spawnLevel1Samples();
-    spawnSample();
-    spawnSample();
+    spawnLevel2Samples();
     spawnLevel2Debris();
     spawnLevel2Mines();
     spawnMovingBlockers();
