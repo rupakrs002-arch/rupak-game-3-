@@ -17,6 +17,7 @@
   let lastTime = 0;
   let elapsedTime = 0;
   let isPlaying = false;
+  let isPaused = false;
 
   // Player state (astronaut riding a glowing comet)
   const player = {
@@ -80,14 +81,16 @@
     }
   }
 
-  // Phase 12, 13 & 14: Level 2 environment, moving blockers & difficulty state
+  // Phase 12, 13, 14 & 15: Level 2 environment, moving blockers, difficulty & lives state
   const LEVEL2_SAMPLE_COUNT = 12;
   const LEVEL2_TIME_LIMIT = 60;
+  const MAX_LIVES = 3;
   const LEVEL2_DEBRIS_COUNT = 7;
   const LEVEL2_MINE_COUNT = 4;
   const spaceDebris = [];
   const plasmaMines = [];
   const movingBlockers = [];
+  let lives = MAX_LIVES;
 
   function getDifficultyMultiplier() {
     if (level < 2) return 1;
@@ -774,6 +777,11 @@
     screenShake = 10;
     hitFlash = 0.35;
 
+    if (level >= 2) {
+      lives = Math.max(0, lives - 1);
+      updateHud();
+    }
+
     // Gentle knockback away from obstacle center
     const dx = player.x - obs.x;
     const dy = player.y - obs.y;
@@ -815,11 +823,18 @@
     floatingTexts.push({
       x: player.x,
       y: player.y - 36,
-      text: "IMPACT!",
+      text: level >= 2 ? "-1 LIFE" : "IMPACT!",
       color: "#ff8c7a",
       life: 0,
       maxLife: 0.7,
     });
+
+    if (level >= 2 && lives <= 0) {
+      isPlaying = false;
+      player.vx = 0;
+      player.vy = 0;
+      showGameOverScreen("OUT OF LIVES");
+    }
   }
 
   function updateObstacles(dt) {
@@ -1102,6 +1117,7 @@
   }
 
   function update(dt) {
+    if (isPaused) return;
     elapsedTime += dt;
     updateEnvironment(dt);
     if (isPlaying) {
@@ -1119,10 +1135,7 @@
           isPlaying = false;
           player.vx = 0;
           player.vy = 0;
-          openPanel(
-            "Time's Up!",
-            `<p>Level 2 time limit reached.</p><p>Samples collected: <strong>${collectedCount}/${LEVEL2_SAMPLE_COUNT}</strong></p><p>Score: <strong>${score}</strong></p>`
-          );
+          showGameOverScreen("TIME EXPIRED");
           return;
         }
         updateObstacles(dt);
@@ -1495,13 +1508,12 @@
     }
     keys.add(event.code);
 
-    if (event.code === "Escape" && isPlaying) {
-      isPlaying = false;
-      player.vx = 0;
-      player.vy = 0;
-      gameHud.classList.add("hidden");
-      controlsHint.classList.add("hidden");
-      mainMenu.classList.remove("hidden");
+    if ((event.code === "Escape" || event.code === "KeyP") && isPlaying) {
+      if (isPaused) {
+        resumeGame();
+      } else {
+        pauseGame();
+      }
     }
   });
 
@@ -1514,6 +1526,7 @@
   const gameHud = document.getElementById("gameHud");
   const controlsHint = document.getElementById("controlsHint");
   const timerPill = document.getElementById("timerPill");
+  const livesValue = document.getElementById("livesValue");
   const scoreValue = document.getElementById("scoreValue");
   const sampleCountValue = document.getElementById("sampleCountValue");
   const levelValue = document.getElementById("levelValue");
@@ -1526,11 +1539,25 @@
   const levelSelectBtn = document.getElementById("levelSelectBtn");
   const closePanelBtn = document.getElementById("closePanelBtn");
   const victoryScreen = document.getElementById("victoryScreen");
+  const victoryTitle = document.getElementById("victoryTitle");
+  const victoryStatus = document.getElementById("victoryStatus");
   const victoryScore = document.getElementById("victoryScore");
   const victorySamples = document.getElementById("victorySamples");
+  const victoryLives = document.getElementById("victoryLives");
   const nextLevelBtn = document.getElementById("nextLevelBtn");
   const replayLevelBtn = document.getElementById("replayLevelBtn");
   const victoryMenuBtn = document.getElementById("victoryMenuBtn");
+  const gameOverScreen = document.getElementById("gameOverScreen");
+  const gameOverStatus = document.getElementById("gameOverStatus");
+  const gameOverScore = document.getElementById("gameOverScore");
+  const gameOverSamples = document.getElementById("gameOverSamples");
+  const gameOverLives = document.getElementById("gameOverLives");
+  const restartGameOverBtn = document.getElementById("restartGameOverBtn");
+  const gameOverMenuBtn = document.getElementById("gameOverMenuBtn");
+  const pauseScreen = document.getElementById("pauseScreen");
+  const resumeBtn = document.getElementById("resumeBtn");
+  const pauseRestartBtn = document.getElementById("pauseRestartBtn");
+  const pauseMenuBtn = document.getElementById("pauseMenuBtn");
   const soundToggleBtn = document.getElementById("soundToggleBtn");
   const soundToggleLabel = document.getElementById("soundToggleLabel");
   const volumeSlider = document.getElementById("volumeSlider");
@@ -1574,6 +1601,7 @@
     scoreValue.textContent = String(score);
     sampleCountValue.textContent = `${collectedCount}/${targetCount}`;
     levelValue.textContent = String(level);
+    livesValue.textContent = level >= 2 ? "♥".repeat(lives) + "♡".repeat(Math.max(0, MAX_LIVES - lives)) : "∞";
     timerValue.textContent = level >= 2 ? formatTimer(remaining) : "FREE";
   }
 
@@ -1589,8 +1617,13 @@
 
   function showVictoryScreen() {
     playVictorySound();
+    const targetCount = level >= 2 ? LEVEL2_SAMPLE_COUNT : LEVEL1_SAMPLE_COUNT;
+    victoryStatus.textContent = "MISSION COMPLETE";
+    victoryTitle.textContent = `Level ${level} Complete!`;
     victoryScore.textContent = String(score);
-    victorySamples.textContent = `${collectedCount}/${LEVEL1_SAMPLE_COUNT}`;
+    victorySamples.textContent = `${collectedCount}/${targetCount}`;
+    victoryLives.textContent = level >= 2 ? String(lives) : "∞";
+    nextLevelBtn.style.display = level === 1 ? "" : "none";
     victoryScreen.classList.remove("hidden");
   }
 
@@ -1598,9 +1631,33 @@
     victoryScreen.classList.add("hidden");
   }
 
+  function showGameOverScreen(reason) {
+    gameOverStatus.textContent = reason || "MISSION FAILED";
+    gameOverScore.textContent = String(score);
+    gameOverSamples.textContent = `${collectedCount}/${LEVEL2_SAMPLE_COUNT}`;
+    gameOverLives.textContent = String(lives);
+    gameOverScreen.classList.remove("hidden");
+  }
+
+  function hideGameOverScreen() {
+    gameOverScreen.classList.add("hidden");
+  }
+
+  function pauseGame() {
+    isPaused = true;
+    pauseScreen.classList.remove("hidden");
+  }
+
+  function resumeGame() {
+    isPaused = false;
+    pauseScreen.classList.add("hidden");
+  }
+
   function startLevel1() {
     closePanel();
     hideVictoryScreen();
+    hideGameOverScreen();
+    resumeGame();
     mainMenu.classList.add("hidden");
     gameHud.classList.remove("hidden");
     controlsHint.classList.remove("hidden");
@@ -1634,11 +1691,14 @@
   function startLevel2() {
     closePanel();
     hideVictoryScreen();
+    hideGameOverScreen();
+    resumeGame();
     mainMenu.classList.add("hidden");
     gameHud.classList.remove("hidden");
     controlsHint.classList.add("hidden");
     isPlaying = true;
     level = 2;
+    lives = MAX_LIVES;
     score = 0;
     collectedCount = 0;
     gameTimer = 0;
@@ -1686,6 +1746,45 @@
   victoryMenuBtn.addEventListener("click", () => {
     playButtonSound();
     hideVictoryScreen();
+    gameHud.classList.add("hidden");
+    controlsHint.classList.add("hidden");
+    mainMenu.classList.remove("hidden");
+  });
+
+  restartGameOverBtn.addEventListener("click", () => {
+    playButtonSound();
+    startLevel2();
+  });
+
+  gameOverMenuBtn.addEventListener("click", () => {
+    playButtonSound();
+    hideGameOverScreen();
+    gameHud.classList.add("hidden");
+    controlsHint.classList.add("hidden");
+    mainMenu.classList.remove("hidden");
+  });
+
+  resumeBtn.addEventListener("click", () => {
+    playButtonSound();
+    resumeGame();
+  });
+
+  pauseRestartBtn.addEventListener("click", () => {
+    playButtonSound();
+    if (level >= 2) {
+      startLevel2();
+    } else {
+      startLevel1();
+    }
+  });
+
+  pauseMenuBtn.addEventListener("click", () => {
+    playButtonSound();
+    isPlaying = false;
+    isPaused = false;
+    player.vx = 0;
+    player.vy = 0;
+    pauseScreen.classList.add("hidden");
     gameHud.classList.add("hidden");
     controlsHint.classList.add("hidden");
     mainMenu.classList.remove("hidden");

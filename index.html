@@ -26,6 +26,10 @@
         <span class="hud-label">LEVEL</span>
         <span id="levelValue" class="hud-value">1</span>
       </div>
+      <div id="livesPill" class="hud-pill hud-pill-lives">
+        <span class="hud-label">LIVES</span>
+        <span id="livesValue" class="hud-value">∞</span>
+      </div>
       <div id="timerPill" class="hud-pill hud-pill-timer">
         <span class="hud-label">TIME</span>
         <span id="timerValue" class="hud-value">00:00</span>
@@ -70,10 +74,10 @@
 
   <section id="victoryScreen" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="victoryTitle">
     <div class="modal-card victory-card">
-      <p class="victory-eyebrow">MISSION COMPLETE</p>
+      <p id="victoryStatus" class="victory-eyebrow">MISSION COMPLETE</p>
       <h2 id="victoryTitle" class="modal-title victory-title">Level 1 Complete!</h2>
 
-      <div class="victory-stats">
+      <div class="victory-stats victory-stats-3">
         <div class="victory-stat">
           <span class="victory-stat-label">FINAL SCORE</span>
           <span id="victoryScore" class="victory-stat-value">0</span>
@@ -82,16 +86,69 @@
           <span class="victory-stat-label">SAMPLES</span>
           <span id="victorySamples" class="victory-stat-value">0/10</span>
         </div>
+        <div class="victory-stat">
+          <span class="victory-stat-label">LIVES LEFT</span>
+          <span id="victoryLives" class="victory-stat-value">∞</span>
+        </div>
       </div>
 
       <div class="victory-actions">
         <button id="nextLevelBtn" class="menu-btn menu-btn-primary" type="button">
-          <span class="btn-text">Next Level</span>
+          <span class="btn-text">Continue</span>
         </button>
         <button id="replayLevelBtn" class="menu-btn" type="button">
-          <span class="btn-text">Replay Level 1</span>
+          <span class="btn-text">Restart</span>
         </button>
         <button id="victoryMenuBtn" class="menu-btn modal-close-btn" type="button">
+          <span class="btn-text">Main Menu</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <section id="gameOverScreen" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gameOverTitle">
+    <div class="modal-card gameover-card">
+      <p id="gameOverStatus" class="gameover-eyebrow">MISSION FAILED</p>
+      <h2 id="gameOverTitle" class="modal-title gameover-title">Game Over</h2>
+
+      <div class="victory-stats victory-stats-3">
+        <div class="victory-stat">
+          <span class="victory-stat-label">FINAL SCORE</span>
+          <span id="gameOverScore" class="victory-stat-value">0</span>
+        </div>
+        <div class="victory-stat">
+          <span class="victory-stat-label">SAMPLES</span>
+          <span id="gameOverSamples" class="victory-stat-value">0/12</span>
+        </div>
+        <div class="victory-stat">
+          <span class="victory-stat-label">LIVES LEFT</span>
+          <span id="gameOverLives" class="victory-stat-value">0</span>
+        </div>
+      </div>
+
+      <div class="victory-actions">
+        <button id="restartGameOverBtn" class="menu-btn menu-btn-primary" type="button">
+          <span class="btn-text">Restart</span>
+        </button>
+        <button id="gameOverMenuBtn" class="menu-btn modal-close-btn" type="button">
+          <span class="btn-text">Main Menu</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <section id="pauseScreen" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+    <div class="modal-card">
+      <p class="eyebrow">GAME PAUSED</p>
+      <h2 id="pauseTitle" class="modal-title">Paused</h2>
+      <div class="victory-actions">
+        <button id="resumeBtn" class="menu-btn menu-btn-primary" type="button">
+          <span class="btn-text">Resume</span>
+        </button>
+        <button id="pauseRestartBtn" class="menu-btn" type="button">
+          <span class="btn-text">Restart Level</span>
+        </button>
+        <button id="pauseMenuBtn" class="menu-btn modal-close-btn" type="button">
           <span class="btn-text">Main Menu</span>
         </button>
       </div>
