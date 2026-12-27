@@ -44,6 +44,9 @@
 
   const keys = new Set();
   const particles = [];
+  const MAX_PARTICLES = 180;
+  const cometTrail = [];
+  const MAX_TRAIL = 18;
   let particleTimer = 0;
 
   // Phase 6: Collectible space samples state
@@ -179,6 +182,7 @@
   }
 
   function spawnCometParticle() {
+    if (particles.length >= MAX_PARTICLES) return;
     const spread = (Math.random() - 0.5) * 20;
     const speed = 70 + Math.random() * 110;
     const isCyan = Math.random() < 0.55;
@@ -258,6 +262,12 @@
     // Subtle banking tilt based on vertical velocity
     const targetTilt = Math.max(-0.28, Math.min(0.28, player.vy * 0.0006));
     player.tilt += (targetTilt - player.tilt) * (1 - Math.exp(-10 * dt));
+
+    // Record glowing comet ribbon trail
+    cometTrail.unshift({ x: player.x, y: player.y });
+    if (cometTrail.length > MAX_TRAIL) {
+      cometTrail.pop();
+    }
 
     // Spawn trailing ember/spark particles
     particleTimer += dt;
@@ -503,8 +513,18 @@
     });
   }
 
+  function popHudPill(el) {
+    const pill = el && el.closest(".hud-pill");
+    if (!pill) return;
+    pill.classList.remove("pop");
+    void pill.offsetWidth;
+    pill.classList.add("pop");
+  }
+
   function triggerCollectAnimation(sample) {
     playCollectSound(sample.type.name);
+    popHudPill(scoreValue);
+    popHudPill(sampleCountValue);
     // Expanding glow ring
     collectEffects.push({
       x: sample.x,
@@ -1402,7 +1422,29 @@
     ctx.restore();
   }
 
+  function drawCometTrail() {
+    if (cometTrail.length < 2) return;
+    ctx.save();
+    ctx.lineCap = "round";
+    for (let i = 0; i < cometTrail.length - 1; i++) {
+      const a = cometTrail[i];
+      const b = cometTrail[i + 1];
+      const t = 1 - i / cometTrail.length;
+      ctx.strokeStyle =
+        level >= 2
+          ? `rgba(255, 165, 110, ${t * 0.28})`
+          : `rgba(110, 225, 255, ${t * 0.28})`;
+      ctx.lineWidth = Math.max(1.5, t * 22);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawPlayer() {
+    drawCometTrail();
     drawParticles();
 
     ctx.save();
@@ -1672,6 +1714,8 @@
     obstacleSpawnTimer = 0;
     screenShake = 0;
     hitFlash = 0;
+    // Clear trail on level start
+    cometTrail.length = 0;
     collectEffects.length = 0;
     floatingTexts.length = 0;
     particles.length = 0;
@@ -1708,6 +1752,7 @@
     obstacleSpawnTimer = 0;
     screenShake = 0;
     hitFlash = 0;
+    cometTrail.length = 0;
     collectEffects.length = 0;
     floatingTexts.length = 0;
     particles.length = 0;

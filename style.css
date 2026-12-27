@@ -345,6 +345,25 @@ body {
   color: #f4f9ff;
   font-variant-numeric: tabular-nums;
   text-shadow: 0 0 10px rgba(120, 210, 255, 0.35);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), color 0.18s ease;
+}
+
+.hud-pill.pop {
+  animation: hudPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes hudPop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.1);
+    border-color: rgba(110, 243, 255, 0.85);
+    box-shadow: 0 0 24px rgba(110, 243, 255, 0.45);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 .audio-controls {
