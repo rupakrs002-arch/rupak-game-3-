@@ -452,6 +452,31 @@
     osc.stop(now + 0.25);
   }
 
+  function playVictorySound() {
+    if (!audio.enabled) return;
+    initAudio();
+    if (!audio.ctx) return;
+
+    const now = audio.ctx.currentTime;
+    const fanfare = [523.25, 659.25, 783.99, 1046.5];
+    fanfare.forEach((freq, i) => {
+      const osc = audio.ctx.createOscillator();
+      const gain = audio.ctx.createGain();
+      const start = now + i * 0.09;
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, start);
+
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(0.2, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.42);
+
+      osc.connect(gain);
+      gain.connect(audio.masterGain);
+      osc.start(start);
+      osc.stop(start + 0.45);
+    });
+  }
+
   function triggerCollectAnimation(sample) {
     playCollectSound(sample.type.name);
     // Expanding glow ring
@@ -540,11 +565,10 @@
 
         if (collectedCount >= LEVEL1_SAMPLE_COUNT) {
           isPlaying = false;
+          player.vx = 0;
+          player.vy = 0;
           controlsHint.classList.add("hidden");
-          openPanel(
-            "Level 1 Complete!",
-            `<p>Great flying, Comet Rider!</p><p>You collected all <strong>${LEVEL1_SAMPLE_COUNT}</strong> samples.</p><p>Final Score: <strong>${score}</strong></p>`
-          );
+          showVictoryScreen();
         }
       }
     }
@@ -1213,6 +1237,12 @@
   const howToPlayBtn = document.getElementById("howToPlayBtn");
   const levelSelectBtn = document.getElementById("levelSelectBtn");
   const closePanelBtn = document.getElementById("closePanelBtn");
+  const victoryScreen = document.getElementById("victoryScreen");
+  const victoryScore = document.getElementById("victoryScore");
+  const victorySamples = document.getElementById("victorySamples");
+  const nextLevelBtn = document.getElementById("nextLevelBtn");
+  const replayLevelBtn = document.getElementById("replayLevelBtn");
+  const victoryMenuBtn = document.getElementById("victoryMenuBtn");
   const soundToggleBtn = document.getElementById("soundToggleBtn");
   const soundToggleLabel = document.getElementById("soundToggleLabel");
   const volumeSlider = document.getElementById("volumeSlider");
@@ -1267,9 +1297,20 @@
     infoPanel.classList.add("hidden");
   }
 
-  playBtn.addEventListener("click", () => {
-    playButtonSound();
+  function showVictoryScreen() {
+    playVictorySound();
+    victoryScore.textContent = String(score);
+    victorySamples.textContent = `${collectedCount}/${LEVEL1_SAMPLE_COUNT}`;
+    victoryScreen.classList.remove("hidden");
+  }
+
+  function hideVictoryScreen() {
+    victoryScreen.classList.add("hidden");
+  }
+
+  function startLevel1() {
     closePanel();
+    hideVictoryScreen();
     mainMenu.classList.add("hidden");
     gameHud.classList.remove("hidden");
     controlsHint.classList.remove("hidden");
@@ -1294,6 +1335,33 @@
     player.vy = 0;
     player.invulnTimer = 0;
     spawnLevel1Samples();
+  }
+
+  playBtn.addEventListener("click", () => {
+    playButtonSound();
+    startLevel1();
+  });
+
+  replayLevelBtn.addEventListener("click", () => {
+    playButtonSound();
+    startLevel1();
+  });
+
+  nextLevelBtn.addEventListener("click", () => {
+    playButtonSound();
+    hideVictoryScreen();
+    openPanel(
+      "Level 2 Coming Soon",
+      "<p>You mastered Level 1!</p><p>Level 2 will be unlocked in the next phase.</p>"
+    );
+  });
+
+  victoryMenuBtn.addEventListener("click", () => {
+    playButtonSound();
+    hideVictoryScreen();
+    gameHud.classList.add("hidden");
+    controlsHint.classList.add("hidden");
+    mainMenu.classList.remove("hidden");
   });
 
   howToPlayBtn.addEventListener("click", () => {

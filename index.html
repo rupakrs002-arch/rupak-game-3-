@@ -68,6 +68,36 @@
     </div>
   </section>
 
+  <section id="victoryScreen" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="victoryTitle">
+    <div class="modal-card victory-card">
+      <p class="victory-eyebrow">MISSION COMPLETE</p>
+      <h2 id="victoryTitle" class="modal-title victory-title">Level 1 Complete!</h2>
+
+      <div class="victory-stats">
+        <div class="victory-stat">
+          <span class="victory-stat-label">FINAL SCORE</span>
+          <span id="victoryScore" class="victory-stat-value">0</span>
+        </div>
+        <div class="victory-stat">
+          <span class="victory-stat-label">SAMPLES</span>
+          <span id="victorySamples" class="victory-stat-value">0/10</span>
+        </div>
+      </div>
+
+      <div class="victory-actions">
+        <button id="nextLevelBtn" class="menu-btn menu-btn-primary" type="button">
+          <span class="btn-text">Next Level</span>
+        </button>
+        <button id="replayLevelBtn" class="menu-btn" type="button">
+          <span class="btn-text">Replay Level 1</span>
+        </button>
+        <button id="victoryMenuBtn" class="menu-btn modal-close-btn" type="button">
+          <span class="btn-text">Main Menu</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
   <aside id="audioControls" class="audio-controls" aria-label="Sound Controls">
     <button id="soundToggleBtn" class="audio-toggle-btn" type="button" aria-pressed="true" title="Toggle Sound">
       <span id="soundToggleLabel">SOUND: ON</span>
