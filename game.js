@@ -80,12 +80,13 @@
     }
   }
 
-  // Phase 12: Level 2 environment state
+  // Phase 12 & 13: Level 2 environment & moving blockers state
   const LEVEL2_SAMPLE_COUNT = 12;
   const LEVEL2_DEBRIS_COUNT = 6;
   const LEVEL2_MINE_COUNT = 3;
   const spaceDebris = [];
   const plasmaMines = [];
+  const movingBlockers = [];
 
   function createNebulae() {
     const palettes =
@@ -889,6 +890,25 @@
     }
   }
 
+  function spawnMovingBlockers() {
+    movingBlockers.length = 0;
+    const specs = [
+      // Vertical patrol blocker
+      { x: width * 0.34, y: height * 0.35, w: 24, h: 110, mode: "vertical", speed: 120, range: height * 0.28, phase: 0 },
+      // Horizontal patrol blocker
+      { x: width * 0.56, y: height * 0.5, w: 120, h: 24, mode: "horizontal", speed: 155, range: width * 0.16, phase: 1.2 },
+      // Faster vertical patrol blocker
+      { x: width * 0.74, y: height * 0.65, w: 24, h: 96, mode: "vertical", speed: 165, range: height * 0.26, phase: 2.5 },
+    ];
+    specs.forEach((s) => {
+      movingBlockers.push({
+        ...s,
+        baseX: s.x,
+        baseY: s.y,
+      });
+    });
+  }
+
   function updateLevel2Hazards(dt) {
     // Tumbling space debris
     for (const d of spaceDebris) {
@@ -917,6 +937,26 @@
       const dist = Math.hypot(player.x - m.x, player.y - m.y);
       if (dist < player.hitboxRadius + m.radius * 0.9 && player.invulnTimer <= 0) {
         triggerObstacleHit({ x: m.x, y: m.y, radius: m.radius });
+      }
+    }
+
+    // Moving blockers (horizontal & vertical patrol patterns)
+    for (const b of movingBlockers) {
+      b.phase += (b.speed / Math.max(80, b.range)) * dt;
+      if (b.mode === "vertical") {
+        b.y = b.baseY + Math.sin(b.phase) * b.range;
+      } else {
+        b.x = b.baseX + Math.sin(b.phase) * b.range;
+      }
+
+      // Fair AABB-vs-circle collision check
+      const halfW = b.w / 2;
+      const halfH = b.h / 2;
+      const closestX = Math.max(b.x - halfW, Math.min(player.x, b.x + halfW));
+      const closestY = Math.max(b.y - halfH, Math.min(player.y, b.y + halfH));
+      const dist = Math.hypot(player.x - closestX, player.y - closestY);
+      if (dist < player.hitboxRadius * 0.9 && player.invulnTimer <= 0) {
+        triggerObstacleHit({ x: closestX, y: closestY, radius: 14 });
       }
     }
   }
@@ -976,6 +1016,44 @@
       ctx.beginPath();
       ctx.arc(0, 0, m.radius * 0.42, 0, Math.PI * 2);
       ctx.fill();
+
+      ctx.restore();
+    }
+
+    // Draw moving energy blockers
+    for (const b of movingBlockers) {
+      ctx.save();
+      ctx.translate(b.x, b.y);
+
+      const hw = b.w / 2;
+      const hh = b.h / 2;
+      ctx.shadowColor = "rgba(255, 130, 50, 0.7)";
+      ctx.shadowBlur = 16;
+
+      // Glowing barrier body
+      const grad = ctx.createLinearGradient(-hw, -hh, hw, hh);
+      grad.addColorStop(0, "#ff9f43");
+      grad.addColorStop(0.5, "#ff5c5c");
+      grad.addColorStop(1, "#ff9f43");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(-hw, -hh, b.w, b.h, 8);
+      ctx.fill();
+
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(255, 240, 200, 0.8)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // End caps
+      ctx.fillStyle = "#1e293b";
+      if (b.mode === "vertical") {
+        ctx.fillRect(-hw - 2, -hh, b.w + 4, 12);
+        ctx.fillRect(-hw - 2, hh - 12, b.w + 4, 12);
+      } else {
+        ctx.fillRect(-hw, -hh - 2, 12, b.h + 4);
+        ctx.fillRect(hw - 12, -hh - 2, 12, b.h + 4);
+      }
 
       ctx.restore();
     }
@@ -1488,6 +1566,7 @@
     particles.length = 0;
     spaceDebris.length = 0;
     plasmaMines.length = 0;
+    movingBlockers.length = 0;
     createNebulae();
     updateHud();
     player.x = width * 0.14;
@@ -1530,6 +1609,7 @@
     spawnSample();
     spawnLevel2Debris();
     spawnLevel2Mines();
+    spawnMovingBlockers();
   }
 
   playBtn.addEventListener("click", () => {
