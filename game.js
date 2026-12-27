@@ -43,6 +43,7 @@
   let hitFlash = 0;
 
   const keys = new Set();
+  const joystick = { active: false, pointerId: null, dx: 0, dy: 0 };
   const particles = [];
   const MAX_PARTICLES = 180;
   const cometTrail = [];
@@ -173,6 +174,9 @@
       player.y = height * 0.5;
       player.targetX = player.x;
       player.targetY = player.y;
+    } else {
+      player.x = Math.max(56, Math.min(width - 56, player.x));
+      player.y = Math.max(76, Math.min(height - 46, player.y));
     }
 
     createStars();
@@ -211,10 +215,17 @@
     if (keys.has("ArrowUp") || keys.has("KeyW")) inputY -= 1;
     if (keys.has("ArrowDown") || keys.has("KeyS")) inputY += 1;
 
+    if (joystick.active) {
+      inputX += joystick.dx;
+      inputY += joystick.dy;
+    }
+
     if (inputX !== 0 || inputY !== 0) {
       const len = Math.hypot(inputX, inputY);
-      inputX /= len;
-      inputY /= len;
+      if (len > 1) {
+        inputX /= len;
+        inputY /= len;
+      }
 
       // Apply smooth acceleration
       player.vx += inputX * accel * dt;
@@ -1564,6 +1575,56 @@
   });
 
   // Main menu & HUD interactions
+  const touchJoystick = document.getElementById("touchJoystick");
+  const joystickKnob = document.getElementById("joystickKnob");
+  const isTouchDevice = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+
+  function updateJoystickVisual(nx, ny) {
+    const maxOffset = 32;
+    joystickKnob.style.transform = `translate(calc(-50% + ${nx * maxOffset}px), calc(-50% + ${ny * maxOffset}px))`;
+  }
+
+  function handleJoystickMove(clientX, clientY) {
+    const rect = touchJoystick.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxR = rect.width * 0.42;
+    let dx = (clientX - cx) / maxR;
+    let dy = (clientY - cy) / maxR;
+    const len = Math.hypot(dx, dy);
+    if (len > 1) {
+      dx /= len;
+      dy /= len;
+    }
+    joystick.dx = dx;
+    joystick.dy = dy;
+    updateJoystickVisual(dx, dy);
+  }
+
+  function resetJoystick() {
+    joystick.active = false;
+    joystick.pointerId = null;
+    joystick.dx = 0;
+    joystick.dy = 0;
+    updateJoystickVisual(0, 0);
+  }
+
+  touchJoystick.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    joystick.active = true;
+    joystick.pointerId = e.pointerId;
+    touchJoystick.setPointerCapture(e.pointerId);
+    handleJoystickMove(e.clientX, e.clientY);
+  });
+
+  touchJoystick.addEventListener("pointermove", (e) => {
+    if (!joystick.active || e.pointerId !== joystick.pointerId) return;
+    handleJoystickMove(e.clientX, e.clientY);
+  });
+
+  touchJoystick.addEventListener("pointerup", resetJoystick);
+  touchJoystick.addEventListener("pointercancel", resetJoystick);
+
   const mainMenu = document.getElementById("mainMenu");
   const gameHud = document.getElementById("gameHud");
   const controlsHint = document.getElementById("controlsHint");
@@ -1657,6 +1718,13 @@
     infoPanel.classList.add("hidden");
   }
 
+  function hideGameplayUi() {
+    gameHud.classList.add("hidden");
+    controlsHint.classList.add("hidden");
+    touchJoystick.classList.add("hidden");
+    resetJoystick();
+  }
+
   function showVictoryScreen() {
     playVictorySound();
     const targetCount = level >= 2 ? LEVEL2_SAMPLE_COUNT : LEVEL1_SAMPLE_COUNT;
@@ -1666,6 +1734,8 @@
     victorySamples.textContent = `${collectedCount}/${targetCount}`;
     victoryLives.textContent = level >= 2 ? String(lives) : "∞";
     nextLevelBtn.style.display = level === 1 ? "" : "none";
+    touchJoystick.classList.add("hidden");
+    resetJoystick();
     victoryScreen.classList.remove("hidden");
   }
 
@@ -1678,6 +1748,8 @@
     gameOverScore.textContent = String(score);
     gameOverSamples.textContent = `${collectedCount}/${LEVEL2_SAMPLE_COUNT}`;
     gameOverLives.textContent = String(lives);
+    touchJoystick.classList.add("hidden");
+    resetJoystick();
     gameOverScreen.classList.remove("hidden");
   }
 
@@ -1703,6 +1775,7 @@
     mainMenu.classList.add("hidden");
     gameHud.classList.remove("hidden");
     controlsHint.classList.remove("hidden");
+    if (isTouchDevice) touchJoystick.classList.remove("hidden");
     isPlaying = true;
     score = 0;
     collectedCount = 0;
@@ -1740,6 +1813,7 @@
     mainMenu.classList.add("hidden");
     gameHud.classList.remove("hidden");
     controlsHint.classList.add("hidden");
+    if (isTouchDevice) touchJoystick.classList.remove("hidden");
     isPlaying = true;
     level = 2;
     lives = MAX_LIVES;
@@ -1791,8 +1865,7 @@
   victoryMenuBtn.addEventListener("click", () => {
     playButtonSound();
     hideVictoryScreen();
-    gameHud.classList.add("hidden");
-    controlsHint.classList.add("hidden");
+    hideGameplayUi();
     mainMenu.classList.remove("hidden");
   });
 
@@ -1804,8 +1877,7 @@
   gameOverMenuBtn.addEventListener("click", () => {
     playButtonSound();
     hideGameOverScreen();
-    gameHud.classList.add("hidden");
-    controlsHint.classList.add("hidden");
+    hideGameplayUi();
     mainMenu.classList.remove("hidden");
   });
 
@@ -1830,8 +1902,7 @@
     player.vx = 0;
     player.vy = 0;
     pauseScreen.classList.add("hidden");
-    gameHud.classList.add("hidden");
-    controlsHint.classList.add("hidden");
+    hideGameplayUi();
     mainMenu.classList.remove("hidden");
   });
 
@@ -1839,7 +1910,11 @@
     playButtonSound();
     openPanel(
       "How to Play",
-      "<p>Steer your ship through deep space and dodge incoming comets.</p><p>Controls and scoring mechanics will be added in Phase 3.</p>"
+      `<p><strong>Controls:</strong> Use <strong>Arrow Keys</strong>, <strong>WASD</strong>, or the on-screen <strong>Touch Joystick</strong> to pilot your comet.</p>
+       <p><strong>Goal:</strong> Collect all glowing samples in each level (Crystal +10, Orb +20, Star +35).</p>
+       <p><strong>Level 1:</strong> Relaxed training with 10 samples and no obstacles.</p>
+       <p><strong>Level 2:</strong> 12 samples, 3 lives, 60s timer, asteroids, debris, plasma mines &amp; moving blockers.</p>
+       <p><strong>Pause:</strong> Press <strong>Esc</strong> or <strong>P</strong> during gameplay.</p>`
     );
   });
 
@@ -1847,21 +1922,27 @@
     playButtonSound();
     openPanel(
       "Level Selection",
-      `<p>Choose a sector (coming soon):</p>
+      `<p>Choose a level to launch:</p>
        <div class="level-grid">
-         <button class="level-chip" type="button">Sector 1</button>
-         <button class="level-chip" type="button">Sector 2</button>
-         <button class="level-chip" type="button">Sector 3</button>
+         <button id="selectLevel1Btn" class="level-chip" type="button">Level 1<br /><small>Training</small></button>
+         <button id="selectLevel2Btn" class="level-chip" type="button">Level 2<br /><small>Challenge</small></button>
        </div>`
     );
+    document.getElementById("selectLevel1Btn").addEventListener("click", () => {
+      playButtonSound();
+      startLevel1();
+    });
+    document.getElementById("selectLevel2Btn").addEventListener("click", () => {
+      playButtonSound();
+      startLevel2();
+    });
   });
 
   closePanelBtn.addEventListener("click", () => {
     playButtonSound();
     closePanel();
     if (!isPlaying) {
-      gameHud.classList.add("hidden");
-      controlsHint.classList.add("hidden");
+      hideGameplayUi();
       mainMenu.classList.remove("hidden");
     }
   });
